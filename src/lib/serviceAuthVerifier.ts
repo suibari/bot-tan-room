@@ -64,18 +64,25 @@ async function resolveDidDocument(did: string): Promise<Record<string, unknown>>
     throw new ServiceAuthError(`Unsupported DID method: ${did}`);
   }
 
-  const res = await fetch(url, { headers: { accept: 'application/json' } });
+  const res = await fetch(url, {
+    headers: { accept: 'application/json' },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(5000),
+  });
   if (!res.ok) throw new ServiceAuthError(`DID resolution failed (${res.status})`);
-  return (await res.json()) as Record<string, unknown>;
+  const doc = (await res.json()) as Record<string, unknown> | null;
+  if (doc?.id !== did) throw new ServiceAuthError('DID document id does not match the issuer');
+  return doc;
 }
 
 /** DID ドキュメントから atproto の署名鍵を取り出す。 */
-function extractAtprotoKey(doc: Record<string, unknown>): AtprotoKey {
+function extractAtprotoKey(doc: Record<string, unknown>, did: string): AtprotoKey {
   const methods = doc.verificationMethod;
   if (!Array.isArray(methods)) throw new ServiceAuthError('DID document has no verificationMethod');
 
   const method = methods.find(
-    (m) => typeof m?.id === 'string' && m.id.endsWith('#atproto'),
+    (m) => (m?.id === '#atproto' || m?.id === `${did}#atproto`) &&
+      m.controller === did && m.type === 'Multikey',
   ) as { publicKeyMultibase?: unknown } | undefined;
   const multibase = method?.publicKeyMultibase;
   if (typeof multibase !== 'string' || !multibase.startsWith('z')) {
@@ -144,7 +151,7 @@ export async function verifyServiceAuth(
     throw new ServiceAuthError('Claim iss is not a DID');
   }
 
-  const key = extractAtprotoKey(await resolveDidDocument(iss));
+  const key = extractAtprotoKey(await resolveDidDocument(iss), iss);
   // header の alg と鍵の種類が食い違うトークンは受けない。
   if ((alg === 'ES256K') !== (key.curve === 'secp256k1')) {
     throw new ServiceAuthError('alg does not match the key in the DID document');

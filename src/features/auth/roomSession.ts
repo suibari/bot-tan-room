@@ -24,6 +24,18 @@ export type EstablishResult =
   /** スコープはあるのに失敗した。再認可しても直らないのでループさせない。 */
   | { ok: false; reason: 'failed' };
 
+export async function checkRoomOAuthCallback<Did extends string>(
+  result: { session: { did: Did }; state?: string | null } | undefined,
+  revoke: (did: Did) => Promise<void>,
+): Promise<void> {
+  if (!result) return;
+  const expectedDid = result.state;
+  if (expectedDid?.startsWith('did:') && result.session.did !== expectedDid) {
+    await revoke(result.session.did);
+    throw new Error('OAuth callback DID does not match the requested account');
+  }
+}
+
 /** 付与済みスコープにセッション発行用の rpc が含まれているか。 */
 async function hasSessionScope(session: OAuthSessionLike): Promise<boolean> {
   try {
@@ -71,14 +83,14 @@ export async function establishRoomSession(
 
     const res = await fetch('/api/session', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, 'X-Room-OAuth-DID': session.did },
     });
     if (!res.ok) {
       console.warn('[roomSession] /api/session rejected:', res.status);
       return { ok: false, reason: 'failed' };
     }
     const body = (await res.json()) as { did?: string };
-    return body.did ? { ok: true, did: body.did } : { ok: false, reason: 'failed' };
+    return body.did === session.did ? { ok: true, did: body.did } : { ok: false, reason: 'failed' };
   } catch (err) {
     console.error('[roomSession] failed to establish server session:', err);
     return { ok: false, reason: 'failed' };

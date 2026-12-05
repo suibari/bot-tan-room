@@ -4,8 +4,7 @@
 // 取得して POST する。サーバはそれを DID ドキュメントの鍵で検証し、本当にその DID の
 // 持ち主だと確認できた場合にだけ cookie を張る。
 //
-// リクエスト本文から did を受け取らないのが要点。以前は本文の did を身元として
-// 扱っており、署名検証が実質機能していなかったため任意の DID になりすませた。
+// OAuth 側の DID は照合にのみ使い、cookie の身元は署名検証済みの DID から決める。
 
 import type { NextRequest } from 'next/server';
 import { verifyServiceAuth } from '@/lib/serviceAuthVerifier';
@@ -42,6 +41,8 @@ export default async function handler(req: NextRequest): Promise<Response> {
   const authHeader = req.headers.get('authorization');
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : '';
   if (!token) return json({ message: 'Missing service auth token' }, 401);
+  const expectedDid = req.headers.get('x-room-oauth-did');
+  if (!expectedDid) return json({ message: 'Missing OAuth session DID' }, 401);
 
   let did: string;
   try {
@@ -58,5 +59,6 @@ export default async function handler(req: NextRequest): Promise<Response> {
     return json({ message: 'Unauthorized' }, 401);
   }
 
+  if (did !== expectedDid) return json({ message: 'Unauthorized' }, 401);
   return json({ did }, 200, { 'Set-Cookie': await createSessionCookie(did) });
 }

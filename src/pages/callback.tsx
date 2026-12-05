@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { GetStaticProps } from 'next';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { getJSTHour, interpolateBackground } from '@/utils/timeBasedBackground';
+import { checkRoomOAuthCallback } from '@/features/auth/roomSession';
 
 export default function CallbackPage() {
   const [gradient, setGradient] = useState<string>(
@@ -17,7 +18,12 @@ export default function CallbackPage() {
 
   useEffect(() => {
     import('@/features/auth/bskyOAuth')
-      .then(({ getBskyOAuthClient }) => getBskyOAuthClient().init())
+      .then(async ({ getBskyOAuthClient }) => {
+        const client = getBskyOAuthClient();
+        const result = await client.init();
+        // 再認可や DID ヒントからの認可では、要求したアカウントと照合してから復帰する。
+        await checkRoomOAuthCallback(result, did => client.revoke(did));
+      })
       .then(() => {
         // フルページリロードで遷移することでシングルトンを再生成し、
         // ホームページの init() がセッションを正しく取得できるようにする
