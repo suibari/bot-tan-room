@@ -70,6 +70,18 @@ test('requires Access credentials', async () => {
   keys.forEach(k => delete process.env[k]);
   assert.equal((await handler(request('こんにちは'))).status, 503);
 });
+test('Irodori fails closed with VOICEVOX credentials or an incomplete Irodori pair', async () => {
+  process.env.CF_ACCESS_CLIENT_ID_VOICEVOX = 'mock-voicevox-id';
+  process.env.CF_ACCESS_CLIENT_SECRET_VOICEVOX = 'mock-voicevox-secret';
+  const fetch = global.fetch = require('node:test').mock.fn();
+  for (const [id, secret] of [['', ''], ['mock-tts-id', ''], [' ', 'mock-tts-secret']]) {
+    process.env.CF_ACCESS_CLIENT_ID_TTS = id;
+    process.env.CF_ACCESS_CLIENT_SECRET_TTS = secret;
+    assert.equal((await handler(request('こんにちは'))).status, 503);
+    assert.equal((await (await health()).json()).error, 'not_configured');
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
 test('calls Irodori over the new hostname and returns WAV', async () => {
   credentials();
   const audio = wav([1, 2]);
@@ -195,18 +207,6 @@ test('app synthesis functions request Irodori, and VOICEVOX speaker 8 as fallbac
   const result = await synthesizeVoice('hello', 0, 0, 'neutral', '');
   assert.ok(result.audio.startsWith('blob:'));
   assert.deepEqual(calls, ['/api/tts', '/api/voicevox']);
-});
-test('empty TTS credentials fall back to the VOICEVOX service token', async () => {
-  process.env.CF_ACCESS_CLIENT_ID_TTS = '';
-  process.env.CF_ACCESS_CLIENT_SECRET_TTS = '';
-  process.env.CF_ACCESS_CLIENT_ID_VOICEVOX = 'voicevox-id';
-  process.env.CF_ACCESS_CLIENT_SECRET_VOICEVOX = 'voicevox-secret';
-  delete process.env.TTS_DOMAIN;
-  global.fetch = async (url, options) => {
-    assert.equal(options.headers['cf-access-client-id'], 'voicevox-id');
-    return new Response(wav([1]), { headers: { 'Content-Type': 'audio/wav' } });
-  };
-  assert.equal((await handler(request('こんにちは'))).status, 200);
 });
 function loadSpeech() {
   for (const path of ['../src/features/tts/speech.ts', '../src/features/tts/irodori.ts', '../src/features/voicevox/voicevox.ts']) {

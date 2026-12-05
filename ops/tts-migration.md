@@ -13,8 +13,7 @@
 
 - `/api/tts` の合成タイムアウトは 90 秒 → 20 秒に短縮（bot-tan-tts はモデル常駐 `TTS_IDLE_UNLOAD_S=0`）。
 - keep-alive は `/api/tts-health` と `/api/voicevox-health` の両方を4分おきに呼ぶ。
-- Access トークン: `CF_ACCESS_CLIENT_*_TTS` が未設定または空文字なら `CF_ACCESS_CLIENT_*_VOICEVOX` を使う。
-  （以前は `??` だったため、`.env` に空の `CF_ACCESS_CLIENT_SECRET_TTS=` があると認証未設定扱いになっていた）
+- Access トークン: Irodori 専用の組を `CF_ACCESS_CLIENT_*_TTS` に設定する。片方でも未設定なら Irodori への接続を行わず、画面は VOICEVOX に切り替わる。
 - クレジット: Irodori-TTS、botたんの声（Qwen3-TTS で設計）、代替時の VOICEVOX:春日部つむぎ。
 
 ## 既知のリスク
@@ -25,7 +24,8 @@
 
 ## 本番反映
 
-- Pages の production/preview に `TTS_DOMAIN` と Access トークン（TTS 用、または既存の VOICEVOX 用）があることを確認する。
+- Irodori と VOICEVOX に個別の Access ポリシーを設定し、それぞれの専用トークンだけを許可する。
+- Pages の production/preview に `TTS_DOMAIN` と Irodori 専用の Access トークンの組を設定する。
 - デプロイ後、`/api/tts-health` の `primary=true` と、会話で botたんの声が鳴ることを確認する。
 - 戻す場合は、このリリースの前のデプロイにロールバックする（VOICEVOX 経路はそのまま残っている）。
 
