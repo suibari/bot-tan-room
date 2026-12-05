@@ -24,6 +24,7 @@ export default async function handler(_req: NextRequest): Promise<Response> {
         "cf-access-client-secret": CF_SECRET_VOICEVOX,
       },
       signal,
+      redirect: "manual",
     });
     const responseTimeMs = Date.now() - start;
     if (!res.ok) {

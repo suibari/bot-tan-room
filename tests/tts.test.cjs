@@ -127,6 +127,7 @@ test('VOICEVOX endpoint uses audio_query and synthesis with its own credentials'
     assert.equal(parsed.searchParams.get('speaker'), '8');
     assert.equal(options.headers['cf-access-client-id'], 'voicevox-id');
     assert.equal(options.method, 'POST');
+    assert.equal(options.redirect, 'manual');
     if (parsed.pathname === '/audio_query') {
       assert.equal(parsed.searchParams.get('text'), 'hello');
       return Response.json({ speedScale: 1 });
@@ -146,6 +147,7 @@ test('VOICEVOX health uses version, not Irodori health', async () => {
   global.fetch = async (url, options) => {
     assert.equal(url, 'https://voicevox.example/version');
     assert.equal(options.headers['cf-access-client-secret'], 'voicevox-secret');
+    assert.equal(options.redirect, 'manual');
     return Response.json('0.25.0');
   };
   assert.equal((await (await voicevoxHealth()).json()).primary, true);
