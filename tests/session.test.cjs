@@ -71,6 +71,20 @@ test('OAuth establishment sends its account DID and checks the confirmed DID', a
   assert.equal((await find(otherDid)(session)).ok, false);
 });
 
+test('OAuth callbacks revoke a different account when an explicit DID was requested', async () => {
+  const { checkRoomOAuthCallback } = load('../src/features/auth/roomSession.ts', {
+    '@/lib/roomIdentity': identity,
+  });
+  const revoked = [];
+  const revoke = async value => { revoked.push(value); };
+  await checkRoomOAuthCallback({ state: did, session: { did } }, revoke);
+  await checkRoomOAuthCallback({ state: 'handle.example', session: { did } }, revoke);
+  await checkRoomOAuthCallback({ session: { did } }, revoke);
+  assert.deepEqual(revoked, []);
+  await assert.rejects(checkRoomOAuthCallback({ state: did, session: { did: otherDid } }, revoke), /requested account/);
+  assert.deepEqual(revoked, [otherDid]);
+});
+
 test('service auth accepts the account signing key from matching DID metadata', async () => {
   const { secretKey, publicKey } = secp256k1.keygen();
   const publicKeyMultibase = 'z' + base58.encode(Uint8Array.from([0xe7, 0x01, ...publicKey]));

@@ -24,6 +24,18 @@ export type EstablishResult =
   /** スコープはあるのに失敗した。再認可しても直らないのでループさせない。 */
   | { ok: false; reason: 'failed' };
 
+export async function checkRoomOAuthCallback<Did extends string>(
+  result: { session: { did: Did }; state?: string | null } | undefined,
+  revoke: (did: Did) => Promise<void>,
+): Promise<void> {
+  if (!result) return;
+  const expectedDid = result.state;
+  if (expectedDid?.startsWith('did:') && result.session.did !== expectedDid) {
+    await revoke(result.session.did);
+    throw new Error('OAuth callback DID does not match the requested account');
+  }
+}
+
 /** 付与済みスコープにセッション発行用の rpc が含まれているか。 */
 async function hasSessionScope(session: OAuthSessionLike): Promise<boolean> {
   try {
