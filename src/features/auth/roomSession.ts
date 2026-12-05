@@ -71,14 +71,14 @@ export async function establishRoomSession(
 
     const res = await fetch('/api/session', {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, 'X-Room-OAuth-DID': session.did },
     });
     if (!res.ok) {
       console.warn('[roomSession] /api/session rejected:', res.status);
       return { ok: false, reason: 'failed' };
     }
     const body = (await res.json()) as { did?: string };
-    return body.did ? { ok: true, did: body.did } : { ok: false, reason: 'failed' };
+    return body.did === session.did ? { ok: true, did: body.did } : { ok: false, reason: 'failed' };
   } catch (err) {
     console.error('[roomSession] failed to establish server session:', err);
     return { ok: false, reason: 'failed' };
