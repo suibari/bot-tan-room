@@ -86,10 +86,10 @@ export default function VrmViewer({
       state.patting = false;
       viewer.setPatInput(false);
       const duration = performance.now() - state.patStartedAt;
-      if (completed) spawnHearts(5);
+      // 離したときのお祝い（元気アップの吹き出し）は親側で出す
       onPatEnd?.(completed ? duration : 0);
     },
-    [viewer, spawnHearts, onPatEnd]
+    [viewer, onPatEnd]
   );
 
   // なでなで不可になったら（発話開始など）即座に解除

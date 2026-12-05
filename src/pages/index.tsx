@@ -803,6 +803,8 @@ export default function MainHome() {
         setBubbleEmoji(inviteEmoji);
         setBubbleState('visible');
       });
+      // ハートパーティクルと😍はenergy増加時（サインイン時）のみ
+      setBubblePartyEnabled(!!inviteDid);
       setBubbleState('celebrating');
     } catch (err) {
       console.error('[Welcome audio playback error]:', err);
@@ -1192,8 +1194,16 @@ export default function MainHome() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: 10 }),
       }).catch(() => {});
+
+      // 元気が上がったことを他のインタラクトと同じ吹き出し（😍＋ハート）で伝える。
+      // 発話がないので、表示→お祝いへの切り替えはクリックの音声失敗時と同じく時間で行う
+      const patEmoji = prefetchedMood ? getInteractEmoji(prefetchedMood.utilities, prefetchedMood.energy) : '🌸';
+      setBubbleEmoji(patEmoji);
+      setBubblePartyEnabled(true);
+      setBubbleState('visible');
+      setTimeout(() => setBubbleState('celebrating'), 600);
     }
-  }, [viewer]);
+  }, [viewer, prefetchedMood]);
 
   useEffect(() => () => {
     if (patRestoreTimerRef.current) clearTimeout(patRestoreTimerRef.current);
@@ -1354,7 +1364,7 @@ export default function MainHome() {
       safeSpeak(
         jaRawText,
         () => { viewer.pauseHeadTracking(2000); viewer.playVrmaMotion(MOTION_URLS.invitation); setIsWaitingForVoice(false); setIsSpeaking(true); setAssistantMessage(fullText); setBubbleEmoji(greetEmoji); setBubbleState('visible'); },
-        () => { setIsSpeaking(false); setBubbleState('celebrating'); },
+        () => { setIsSpeaking(false); setBubblePartyEnabled(!!greetDid); setBubbleState('celebrating'); },
         () => { setIsWaitingForVoice(false); setIsSpeaking(false); setAssistantMessage(fullText); }
       );
     } else {
@@ -1579,7 +1589,8 @@ export default function MainHome() {
               setBubbleEmoji(giftEmoji);
               setBubbleState('visible');
             },
-            () => { setIsSpeaking(false); setBubbleState('celebrating'); },
+            // プレゼント受理時はサーバー側で +100 済み（受理はサインイン必須）
+            () => { setIsSpeaking(false); setBubblePartyEnabled(!!bskySessionRef.current?.did); setBubbleState('celebrating'); },
             () => {
               setIsWaitingForVoice(false);
               setIsSpeaking(false);
