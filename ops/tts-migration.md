@@ -1,3 +1,38 @@
+# Irodori-TTS を主系に戻す（2026-12-06）
+
+## アプリの動作
+
+ブラウザ → `synthesizeSpeech()`（`src/features/tts/speech.ts`）
+
+1. 主系: POST `/api/tts` → `https://tts.suibari.com/synthesize` → bot-tan-tts（Irodori-TTS）。
+   声はサーバ既定の `bottan_qc2`（Qwen3-TTS で設計した botたんのオリジナル音声）。
+2. 失敗時（503/429/タイムアウト/接続不可/認証未設定）: `/api/voicevox`（VOICEVOX 話者8、春日部つむぎ）。
+   その先は従来どおり tts.quest にフォールバックする。
+   失敗後60秒は Irodori を呼ばずに VOICEVOX を使い、毎回タイムアウトを待たせない。
+3. 同時リクエストの拒否（`TtsBusyError`）はフォールバックしない（声が混ざるのを防ぐ）。
+
+- `/api/tts` の合成タイムアウトは 90 秒 → 20 秒に短縮（bot-tan-tts はモデル常駐 `TTS_IDLE_UNLOAD_S=0`）。
+- keep-alive は `/api/tts-health` と `/api/voicevox-health` の両方を4分おきに呼ぶ。
+- Access トークン: `CF_ACCESS_CLIENT_*_TTS` が未設定または空文字なら `CF_ACCESS_CLIENT_*_VOICEVOX` を使う。
+  （以前は `??` だったため、`.env` に空の `CF_ACCESS_CLIENT_SECRET_TTS=` があると認証未設定扱いになっていた）
+- クレジット: Irodori-TTS、botたんの声（Qwen3-TTS で設計）、代替時の VOICEVOX:春日部つむぎ。
+
+## 既知のリスク
+
+- bot-tan-tts と llama-convo（Gemma 4 26B-A4B、nagi_space・bot-tan-convo が使用）は同じ RTX 5060 Ti に載っている。
+  LLM 利用中は合成が遅延・503 になり、VOICEVOX の声に切り替わることがある。
+- 2026-12-06 時点で `nvidia-smi` が Driver/library version mismatch のため VRAM 使用量を確認できていない（再起動で解消見込み）。
+
+## 本番反映
+
+- Pages の production/preview に `TTS_DOMAIN` と Access トークン（TTS 用、または既存の VOICEVOX 用）があることを確認する。
+- デプロイ後、`/api/tts-health` の `primary=true` と、会話で botたんの声が鳴ることを確認する。
+- 戻す場合は、このリリースの前のデプロイにロールバックする（VOICEVOX 経路はそのまま残っている）。
+
+以下は過去の履歴。
+
+---
+
 # VOICEVOX の再利用
 
 現在、このアプリは `/api/voicevox`（speaker=8、春日部つむぎ）と

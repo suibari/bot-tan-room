@@ -1,10 +1,17 @@
 import { splitText, joinWav } from "./wav";
 import { TalkStyle } from "../messages/messages";
 
-// Module-level state for request control
-const COOLDOWN_MS = 5000;
-let cooldownUntil = 0;
+// /api/tts 側のタイムアウト(20秒)より少し長くし、サーバーの応答が返らない場合の保険にする
+const CLIENT_TIMEOUT_MS = 25000;
 let isFetching = false;
+
+/** 別の合成が進行中で受け付けられなかった（フォールバックせずに呼び出し元へ返すべきエラー） */
+export class TtsBusyError extends Error {
+  constructor() {
+    super("TTS is busy. Please wait a moment.");
+    this.name = "TtsBusyError";
+  }
+}
 
 export async function irodoriTts(
   message: string,
@@ -12,19 +19,10 @@ export async function irodoriTts(
   speakerY: number, // Unused
   style: TalkStyle  // Voice is configured on the TTS server
 ) {
-  const now = Date.now();
-
-  // 1. Concurrency control (prevent double requests)
+  // 二重リクエスト防止（GPU を占有しないよう同時に1件だけ合成する）
   if (isFetching) {
     console.warn("TTS request rejected: another request is currently in progress");
-    throw new Error("TTS API is busy. Please wait a moment.");
-  }
-
-  // 2. Cooldown (fetch stop period) guard
-  if (now < cooldownUntil) {
-    const remaining = Math.ceil((cooldownUntil - now) / 1000);
-    console.warn(`TTS request rejected: in cooldown for another ${remaining}s`);
-    throw new Error(`TTS API is in cooldown. Please wait ${remaining} seconds.`);
+    throw new TtsBusyError();
   }
 
   isFetching = true;
@@ -37,6 +35,7 @@ export async function irodoriTts(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`TTS proxy error: ${res.status}`);
       buffers.push(await res.arrayBuffer());
@@ -45,9 +44,6 @@ export async function irodoriTts(
 
     const audioUrl = URL.createObjectURL(blob);
     return { audio: audioUrl };
-  } catch (error) {
-    cooldownUntil = Date.now() + COOLDOWN_MS;
-    throw error;
   } finally {
     isFetching = false;
   }

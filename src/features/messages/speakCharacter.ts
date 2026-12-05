@@ -1,5 +1,5 @@
 import { wait } from "@/utils/wait";
-import { voicevoxTts } from "../voicevox/voicevox";
+import { synthesizeSpeech } from "../tts/speech";
 import { Viewer } from "../vrmViewer/viewer";
 import { Screenplay } from "./messages";
 import { Talk } from "./messages";
@@ -80,7 +80,7 @@ export const fetchAudioUrl = async (
   talk: Talk,
   apiKey: string
 ): Promise<string> => {
-  const ttsVoice = await voicevoxTts(
+  const ttsVoice = await synthesizeSpeech(
     talk.message,
     talk.speakerX,
     talk.speakerY,

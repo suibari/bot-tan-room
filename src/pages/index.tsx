@@ -32,6 +32,7 @@ import { HelpModal } from "@/components/HelpModal";
 import { MOTION_URLS, getRandomClickMotion } from "@/features/vrmViewer/motionConfig";
 import UtilityBubble, { CrayonFilterDef } from "@/components/UtilityBubble";
 import { GUEST_TEMPLATES, SIGNED_IN_TEMPLATES, pickTemplatePair } from "@/data/templateMessages";
+import { useTtsKeepAlive } from "@/features/tts/useTtsKeepAlive";
 import { useVoicevoxKeepAlive } from "@/features/voicevox/useVoicevoxKeepAlive";
 import { consumeDidHint, markAutoSignInAttempted, shouldAutoSignIn } from "@/features/auth/ssoHint";
 import {
@@ -212,6 +213,8 @@ export default function MainHome() {
   const [isFpsCapped, setIsFpsCapped] = useState(true);
   const [doorAnimating, setDoorAnimating] = useState(false);
 
+  // 主系 Irodori の接続確認と、予備の VOICEVOX（Tunnel のアイドル切断対策）の両方を温めておく
+  useTtsKeepAlive();
   useVoicevoxKeepAlive();
 
   useEffect(() => {
@@ -742,7 +745,7 @@ export default function MainHome() {
       viewer.model?.stopSpeak();
       await viewer.model?.speak(buffer, talks[0]);
     } catch (e) {
-      if (!controller.signal.aborted) console.error('Question VoiceVox error:', e);
+      if (!controller.signal.aborted) console.error('Question TTS error:', e);
     }
   }, [koeiroParam, koeiromapKey, viewer]);
 
@@ -757,11 +760,11 @@ export default function MainHome() {
       const talks = textsToScreenplay([text], koeiroParam);
       const p = speakCharacter(talks[0], viewer, koeiromapKey, onStart, onComplete, onReject);
       Promise.resolve(p).catch((e) => {
-        console.error('VoiceVox error:', e);
+        console.error('TTS error:', e);
         onReject?.();
       });
     } catch (e) {
-      console.error('VoiceVox error:', e);
+      console.error('TTS error:', e);
       onReject?.();
     }
   }, [koeiroParam, viewer, koeiromapKey]);
@@ -800,6 +803,8 @@ export default function MainHome() {
         setBubbleEmoji(inviteEmoji);
         setBubbleState('visible');
       });
+      // ハートパーティクルと😍はenergy増加時（サインイン時）のみ
+      setBubblePartyEnabled(!!inviteDid);
       setBubbleState('celebrating');
     } catch (err) {
       console.error('[Welcome audio playback error]:', err);
@@ -884,7 +889,7 @@ export default function MainHome() {
           viewer.model?.emoteController?.playEmotion("gentle");
         },
         () => {
-          console.warn("[handleDiagnose] VoiceVox request rejected or failed. Opening card immediately.");
+          console.warn("[handleDiagnose] TTS request rejected or failed. Opening card immediately.");
           clearTimeout(timeoutId);
           setIsSpeaking(false);
           openResult();
@@ -1039,7 +1044,7 @@ export default function MainHome() {
   /**
    * キャラクター（botたん）がクリックされた時の処理
    * 事前に裏で取得（プリフェッチ）しておいた今の気分（mood）と音声バッファを使用し、
-   * 待ち時間ゼロ（遅延なし）で吹き出しの表示とVoiceVoxでの発話を開始します。
+   * 待ち時間ゼロ（遅延なし）で吹き出しの表示と音声合成での発話を開始します。
    */
   const handleCharacterClick = useCallback(async () => {
     // landing または chat フェーズ以外、および他の発話・通信処理中は動作させない（連打防止）
@@ -1092,7 +1097,7 @@ export default function MainHome() {
       emotionTag = "[neutral]";
     }
 
-    // 表示テキストは言語に合わせて切り替え。音声は VoiceVox（日本語TTS）のため常に moodText を使用
+    // 表示テキストは言語に合わせて切り替え。音声は日本語TTSのため常に moodText を使用
     const displayMoodText = lang === 'en' && moodEnText ? moodEnText : moodText;
     const fullMessage = `${emotionTag}${displayMoodText}`;
 
@@ -1136,11 +1141,79 @@ export default function MainHome() {
     }
   }, [phase, isSpeaking, chatProcessing, isWaitingForVoice, prefetchedMood, koeiroParam, lang, viewer, triggerMoodPrefetch]);
 
+  // --- なでなで ---
+  // 頭をこすっている間はうっとり顔で頭を下げ（姿勢は VrmViewer/Model 側）、離したらにっこりして元気が上がる
+  const patPrevEmotionRef = useRef<AnyExpressionKey | null>(null);
+  const patRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPatRewardAtRef = useRef(0);
+  const patEnabled =
+    (phase === "landing" || phase === "chat") && !isSpeaking && !chatProcessing && !isWaitingForVoice;
+
+  const handlePatStart = useCallback(() => {
+    const emote = viewer.model?.emoteController;
+    if (!emote) return;
+    if (patRestoreTimerRef.current) {
+      // にっこり中に再度なでられた場合は、なでなで前の表情を維持して戻り先にする
+      clearTimeout(patRestoreTimerRef.current);
+      patRestoreTimerRef.current = null;
+    } else {
+      patPrevEmotionRef.current = emote.currentEmotion;
+    }
+    emote.playEmotion("patting");
+  }, [viewer]);
+
+  const handlePatEnd = useCallback((durationMs: number) => {
+    const emote = viewer.model?.emoteController;
+    const restore = () => {
+      patRestoreTimerRef.current = null;
+      const prev = patPrevEmotionRef.current;
+      patPrevEmotionRef.current = null;
+      const current = viewer.model?.emoteController?.currentEmotion;
+      // 途中で発話などにより表情が変わっていたら上書きしない
+      if (prev && (current === "patting" || current === "nikkori")) {
+        viewer.model?.emoteController?.playEmotion(prev);
+      }
+    };
+
+    // 発話開始などで中断された（durationMs=0）場合は元の表情に戻すだけ
+    if (!emote || durationMs <= 0) {
+      restore();
+      return;
+    }
+
+    emote.playEmotion("nikkori");
+    patRestoreTimerRef.current = setTimeout(restore, 2500);
+    sendGAEvent('event', 'character_pat', { duration_ms: Math.round(durationMs) });
+
+    // ちゃんとなでた（1秒以上）ときだけ元気アップ: +10。連続なでなでの稼ぎ防止に30秒のクールダウン
+    const now = Date.now();
+    if (bskySessionRef.current?.did && durationMs >= 1000 && now - lastPatRewardAtRef.current >= 30_000) {
+      lastPatRewardAtRef.current = now;
+      fetch('/api/interact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: 10 }),
+      }).catch(() => {});
+
+      // 元気が上がったことを他のインタラクトと同じ吹き出し（😍＋ハート）で伝える。
+      // 発話がないので、表示→お祝いへの切り替えはクリックの音声失敗時と同じく時間で行う
+      const patEmoji = prefetchedMood ? getInteractEmoji(prefetchedMood.utilities, prefetchedMood.energy) : '🌸';
+      setBubbleEmoji(patEmoji);
+      setBubblePartyEnabled(true);
+      setBubbleState('visible');
+      setTimeout(() => setBubbleState('celebrating'), 600);
+    }
+  }, [viewer, prefetchedMood]);
+
+  useEffect(() => () => {
+    if (patRestoreTimerRef.current) clearTimeout(patRestoreTimerRef.current);
+  }, []);
+
   // --- chat logic ---
   // ユーザーを待たせない方針:
   //   1. 応答テキストを受信しながら逐次バブルに表示（生成中は送信ボタンがスピナー）
   //   2. 全文受信後、発話準備の中央スピナーを表示
-  //   3. VoiceVox の再生開始でスピナーを消して発話
+  //   3. 音声の再生開始でスピナーを消して発話
   // ランディングから送信した初回メッセージを chat フェーズ移行後に自動送信
   useEffect(() => {
     if (phase === "chat" && pendingFirstMessageRef.current) {
@@ -1291,7 +1364,7 @@ export default function MainHome() {
       safeSpeak(
         jaRawText,
         () => { viewer.pauseHeadTracking(2000); viewer.playVrmaMotion(MOTION_URLS.invitation); setIsWaitingForVoice(false); setIsSpeaking(true); setAssistantMessage(fullText); setBubbleEmoji(greetEmoji); setBubbleState('visible'); },
-        () => { setIsSpeaking(false); setBubbleState('celebrating'); },
+        () => { setIsSpeaking(false); setBubblePartyEnabled(!!greetDid); setBubbleState('celebrating'); },
         () => { setIsWaitingForVoice(false); setIsSpeaking(false); setAssistantMessage(fullText); }
       );
     } else {
@@ -1401,7 +1474,7 @@ export default function MainHome() {
         })();
       }
 
-      // 表示言語に関係なく、常に日本語ブロック（[ja]）を抽出してVoiceVoxで発話する
+      // 表示言語に関係なく、常に日本語ブロック（[ja]）を抽出して音声合成で発話する
       const jaRawText = parseLanguageContent(fullText, "ja");
       const speakText = stripEmotionTags(jaRawText);
       const chatEmoji = prefetchedMood ? getInteractEmoji(prefetchedMood.utilities, prefetchedMood.energy) : '🌸';
@@ -1419,7 +1492,7 @@ export default function MainHome() {
           },
           () => { setIsSpeaking(false); setBubblePartyEnabled(!!bskySessionRef.current?.did); setBubbleState('celebrating'); },
           () => {
-            console.warn("[handleSendChat] VoiceVox request rejected or failed.");
+            console.warn("[handleSendChat] TTS request rejected or failed.");
             setIsWaitingForVoice(false);
             setIsSpeaking(false);
             // 失敗した際もテキストを一括で表示する！
@@ -1516,7 +1589,8 @@ export default function MainHome() {
               setBubbleEmoji(giftEmoji);
               setBubbleState('visible');
             },
-            () => { setIsSpeaking(false); setBubbleState('celebrating'); },
+            // プレゼント受理時はサーバー側で +100 済み（受理はサインイン必須）
+            () => { setIsSpeaking(false); setBubblePartyEnabled(!!bskySessionRef.current?.did); setBubbleState('celebrating'); },
             () => {
               setIsWaitingForVoice(false);
               setIsSpeaking(false);
@@ -1617,7 +1691,13 @@ export default function MainHome() {
       <BackgroundPosts />
 
       {/* VRM viewer — always rendered */}
-      <VrmViewer onClickCharacter={handleCharacterClick} isVisible={phase !== "door"} />
+      <VrmViewer
+        onClickCharacter={handleCharacterClick}
+        isVisible={phase !== "door"}
+        patEnabled={patEnabled}
+        onPatStart={handlePatStart}
+        onPatEnd={handlePatEnd}
+      />
 
       {/* トップバー — 左: りれき / 右: 2行レイアウト */}
       <div
@@ -2090,7 +2170,7 @@ export default function MainHome() {
         </div>
       )}
 
-      {/* ===== スピナー（診断ローディング・チャット処理・VoiceVox待機） ===== */}
+      {/* ===== スピナー（診断ローディング・チャット処理・音声合成待機） ===== */}
       {((diagnosisModalState === "loading") || (phase === "chat" && (chatProcessing || isWaitingForVoice))) && (
         <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
           <div
@@ -2733,6 +2813,16 @@ return (
                     <>
                       本アプリの音声合成には{" "}
                       <a
+                        href="https://github.com/Aratako/Irodori-TTS"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:underline font-extrabold"
+                        style={{ color: "#0085ff" }}
+                      >
+                        Irodori-TTS
+                      </a>
+                      {" "}を使用しています。botたんの声は Qwen3-TTS で設計したオリジナルの声です。混雑時などは{" "}
+                      <a
                         href="https://voicevox.hiroshiba.jp/"
                         target="_blank"
                         rel="noopener noreferrer"
@@ -2751,11 +2841,21 @@ return (
                       >
                         春日部つむぎ
                       </a>
-                      {" "}を使用しています。
+                      {" "}の音声で代替します。
                     </>
                   ) : (
                     <>
                       This app uses{" "}
+                      <a
+                        href="https://github.com/Aratako/Irodori-TTS"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:underline font-extrabold"
+                        style={{ color: "#0085ff" }}
+                      >
+                        Irodori-TTS
+                      </a>
+                      {" "}for voice synthesis. Bot-tan&apos;s voice is an original voice designed with Qwen3-TTS. When the server is busy,{" "}
                       <a
                         href="https://voicevox.hiroshiba.jp/"
                         target="_blank"
@@ -2775,7 +2875,7 @@ return (
                       >
                         Kasukabe Tsumugi
                       </a>
-                      {" "}for voice synthesis.
+                      {" "}is used as a fallback.
                     </>
                   )}
                 </p>

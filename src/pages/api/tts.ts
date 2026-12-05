@@ -2,6 +2,9 @@ import type { NextRequest } from "next/server";
 import { ttsConfig } from "../../features/tts/config";
 
 export const runtime = "edge";
+// 会話の待ち時間として許容できる上限。超えたらクライアントが VOICEVOX にフォールバックする。
+// bot-tan-tts はモデル常駐（TTS_IDLE_UNLOAD_S=0）なので、通常は数秒で返る。
+const SYNTHESIS_TIMEOUT_MS = 20000;
 const json = (error: string, status: number) => new Response(JSON.stringify({ error }), {
   status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
 });
@@ -24,7 +27,7 @@ export default async function handler(req: NextRequest): Promise<Response> {
       method: "POST",
       headers: { ...config.headers, "Content-Type": "application/json", Accept: "audio/wav" },
       body: JSON.stringify({ text: text.trim(), wait_load: true }),
-      signal: AbortSignal.timeout(90000),
+      signal: AbortSignal.timeout(SYNTHESIS_TIMEOUT_MS),
       redirect: "manual",
     });
     if (!upstream.ok) {
