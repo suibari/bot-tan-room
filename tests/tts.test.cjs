@@ -167,18 +167,91 @@ test('VOICEVOX failure falls back to VOICEVOX on tts.quest', async () => {
   assert.equal(response.headers.get('content-type'), 'audio/mpeg');
   assert.equal(calls.length, 3);
 });
-test('app synthesis functions request VOICEVOX speaker 8', async () => {
+test('app synthesis functions request Irodori, and VOICEVOX speaker 8 as fallback', async () => {
+  for (const path of ['../src/features/messages/synthesizeVoice.ts', '../src/features/tts/speech.ts', '../src/features/tts/irodori.ts', '../src/features/voicevox/voicevox.ts']) {
+    delete require.cache[require.resolve(path)];
+  }
   const { synthesizeVoice, synthesizeVoiceApi } = require('../src/features/messages/synthesizeVoice.ts');
-  global.fetch = async url => {
+  global.fetch = async (url, options) => {
     const parsed = new URL(url, 'https://room.example');
-    assert.equal(parsed.pathname, '/api/voicevox');
-    assert.equal(parsed.searchParams.get('speaker'), '8');
-    assert.equal(parsed.searchParams.get('text'), 'hello');
-    return new Response(wav([1]));
+    assert.equal(parsed.pathname, '/api/tts');
+    assert.deepEqual(JSON.parse(options.body), { text: 'hello' });
+    return new Response(wav([1]), { headers: { 'Content-Type': 'audio/wav' } });
   };
   for (const synthesize of [synthesizeVoice, synthesizeVoiceApi]) {
     const result = await synthesize('hello', 0, 0, 'neutral', '');
     assert.ok(result.audio.startsWith('blob:'));
     URL.revokeObjectURL(result.audio);
   }
+  const calls = [];
+  global.fetch = async url => {
+    const parsed = new URL(url, 'https://room.example');
+    calls.push(parsed.pathname);
+    if (parsed.pathname === '/api/tts') return new Response('', { status: 503 });
+    assert.equal(parsed.searchParams.get('speaker'), '8');
+    assert.equal(parsed.searchParams.get('text'), 'hello');
+    return new Response(wav([1]));
+  };
+  const result = await synthesizeVoice('hello', 0, 0, 'neutral', '');
+  assert.ok(result.audio.startsWith('blob:'));
+  assert.deepEqual(calls, ['/api/tts', '/api/voicevox']);
+});
+test('empty TTS credentials fall back to the VOICEVOX service token', async () => {
+  process.env.CF_ACCESS_CLIENT_ID_TTS = '';
+  process.env.CF_ACCESS_CLIENT_SECRET_TTS = '';
+  process.env.CF_ACCESS_CLIENT_ID_VOICEVOX = 'voicevox-id';
+  process.env.CF_ACCESS_CLIENT_SECRET_VOICEVOX = 'voicevox-secret';
+  delete process.env.TTS_DOMAIN;
+  global.fetch = async (url, options) => {
+    assert.equal(options.headers['cf-access-client-id'], 'voicevox-id');
+    return new Response(wav([1]), { headers: { 'Content-Type': 'audio/wav' } });
+  };
+  assert.equal((await handler(request('こんにちは'))).status, 200);
+});
+function loadSpeech() {
+  for (const path of ['../src/features/tts/speech.ts', '../src/features/tts/irodori.ts', '../src/features/voicevox/voicevox.ts']) {
+    delete require.cache[require.resolve(path)];
+  }
+  return require('../src/features/tts/speech.ts').synthesizeSpeech;
+}
+const pathOf = url => new URL(url, 'https://room.example').pathname;
+test('speech uses Irodori first', async () => {
+  const synthesizeSpeech = loadSpeech();
+  const calls = [];
+  global.fetch = async url => {
+    calls.push(pathOf(url));
+    return new Response(wav([1, 2]), { headers: { 'Content-Type': 'audio/wav' } });
+  };
+  const { audio } = await synthesizeSpeech('こんにちは', 0, 0, 'talk');
+  assert.match(audio, /^blob:/);
+  assert.deepEqual(calls, ['/api/tts']);
+});
+test('speech falls back to VOICEVOX when Irodori fails, then skips Irodori for a while', async () => {
+  const synthesizeSpeech = loadSpeech();
+  const calls = [];
+  global.fetch = async url => {
+    const path = pathOf(url);
+    calls.push(path);
+    if (path === '/api/tts') return new Response('', { status: 503 });
+    return new Response(wav([1]), { headers: { 'Content-Type': 'audio/wav' } });
+  };
+  await synthesizeSpeech('こんにちは', 0, 0, 'talk');
+  assert.deepEqual(calls, ['/api/tts', '/api/voicevox']);
+  await synthesizeSpeech('またね', 0, 0, 'talk');
+  assert.deepEqual(calls, ['/api/tts', '/api/voicevox', '/api/voicevox']);
+});
+test('speech does not fall back to VOICEVOX for a concurrent request', async () => {
+  const synthesizeSpeech = loadSpeech();
+  const calls = [];
+  let release;
+  global.fetch = async url => {
+    calls.push(pathOf(url));
+    await new Promise(r => { release = r; });
+    return new Response(wav([1]), { headers: { 'Content-Type': 'audio/wav' } });
+  };
+  const first = synthesizeSpeech('ひとつめ', 0, 0, 'talk');
+  await assert.rejects(synthesizeSpeech('ふたつめ', 0, 0, 'talk'), { name: 'TtsBusyError' });
+  release();
+  await first;
+  assert.deepEqual(calls, ['/api/tts']);
 });
