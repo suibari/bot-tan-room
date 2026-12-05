@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { Model } from "./model";
 import { loadVRMAnimation } from "@/lib/VRMAnimation/loadVRMAnimation";
 import { buildUrl } from "@/utils/buildUrl";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 
 /**
  * three.jsを使った3Dビューワー
@@ -17,7 +16,8 @@ export class Viewer {
   private _clock: THREE.Clock;
   private _scene: THREE.Scene;
   private _camera?: THREE.PerspectiveCamera;
-  private _cameraControls?: OrbitControls;
+  // カメラの注視点（頭ボーン位置に追従させる。ユーザーによるカメラ回転は無効）
+  private _cameraTarget = new THREE.Vector3(0, 1.3, 0);
 
   private _baseCameraZ = 1.5;
   private _motionCameraZ = 2.0;
@@ -128,15 +128,7 @@ export class Viewer {
     this._motionCameraZ = cameraZ + 0.5;
     this._camera = new THREE.PerspectiveCamera(20.0, width / height, 0.1, 20.0);
     this._camera.position.set(0, 1.3, cameraZ);
-    this._cameraControls?.target.set(0, 1.3, 0);
-    this._cameraControls?.update();
-    // camera controls
-    this._cameraControls = new OrbitControls(
-      this._camera,
-      this._renderer.domElement
-    );
-    this._cameraControls.screenSpacePanning = true;
-    this._cameraControls.update();
+    this._camera.lookAt(this._cameraTarget);
 
     window.addEventListener("resize", () => {
       this.resize();
@@ -202,9 +194,86 @@ export class Viewer {
         headWPos.y,
         this._camera.position.z
       );
-      this._cameraControls?.target.set(headWPos.x, headWPos.y, headWPos.z);
-      this._cameraControls?.update();
+      this._cameraTarget.copy(headWPos);
+      this._camera?.lookAt(this._cameraTarget);
     }
+  }
+
+  /**
+   * なでなで判定用：頭の中心（ワールド座標）と半径(m)
+   * headボーンは頭の付け根付近にあるため、少し上にずらして頭部の中心とみなす
+   */
+  private _getHeadSphere(): { center: THREE.Vector3; radius: number } | null {
+    const headNode = this.model?.vrm?.humanoid.getNormalizedBoneNode("head");
+    if (!headNode) return null;
+    const center = headNode.getWorldPosition(new THREE.Vector3());
+    center.y += 0.09;
+    return { center, radius: 0.16 };
+  }
+
+  /**
+   * 指定クライアント座標がbotたんの頭（髪を含む）に当たっているか判定する
+   */
+  public hitTestHead(clientX: number, clientY: number): boolean {
+    if (!this._renderer || !this._camera || !this.model?.vrm) return false;
+    const sphere = this._getHeadSphere();
+    if (!sphere) return false;
+    const rect = this._renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(ndc, this._camera);
+    const hits = raycaster.intersectObject(this.model.vrm.scene, true);
+    if (hits.length > 0) {
+      return hits[0].point.distanceTo(sphere.center) <= sphere.radius * 1.25;
+    }
+    // メッシュに当たらなくても、頭部球の内側ならOK（髪の隙間など）
+    return raycaster.ray.distanceToPoint(sphere.center) <= sphere.radius;
+  }
+
+  /**
+   * ポインタ位置を頭の中心からの相対位置（頭の半径で正規化、-1〜1にクランプ）で返す
+   * x: 右が正 / y: 下が正
+   */
+  public getHeadRelativePointer(clientX: number, clientY: number): { x: number; y: number } | null {
+    if (!this._renderer || !this._camera) return null;
+    const sphere = this._getHeadSphere();
+    if (!sphere) return null;
+    const rect = this._renderer.domElement.getBoundingClientRect();
+    const toScreen = (v: THREE.Vector3) => {
+      const p = v.clone().project(this._camera!);
+      return {
+        x: rect.left + ((p.x + 1) / 2) * rect.width,
+        y: rect.top + ((1 - p.y) / 2) * rect.height,
+      };
+    };
+    const c = toScreen(sphere.center);
+    const edge = toScreen(sphere.center.clone().add(new THREE.Vector3(sphere.radius, 0, 0)));
+    const rPx = Math.max(Math.abs(edge.x - c.x), 1);
+    const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+    return { x: clamp((clientX - c.x) / rPx), y: clamp((clientY - c.y) / rPx) };
+  }
+
+  /**
+   * 頭頂部のスクリーン座標（canvas基準）を返す（なでなでのハート表示用）
+   */
+  public getHeadTopScreenPosition(): { x: number; y: number } | null {
+    if (!this._camera || !this._renderer) return null;
+    const sphere = this._getHeadSphere();
+    if (!sphere) return null;
+    const p = sphere.center.clone().add(new THREE.Vector3(0, sphere.radius, 0)).project(this._camera);
+    const canvas = this._renderer.domElement;
+    return {
+      x: ((p.x + 1) / 2) * canvas.clientWidth,
+      y: ((1 - p.y) / 2) * canvas.clientHeight,
+    };
+  }
+
+  /** なでなで入力をモデルに伝える */
+  public setPatInput(active: boolean, offsetX = 0, offsetY = 0): void {
+    this.model?.setPatInput(active, offsetX, offsetY);
   }
 
   /**
@@ -273,15 +342,20 @@ export class Viewer {
       this.model.update(delta);
     }
 
-    // 頭ボーン位置に毎フレーム追従してキャラを常に中心に捉える（一時停止中はスキップ）
-    if (this.model?.vrm && this._cameraControls && Date.now() >= this._headTrackingPausedUntil) {
+    // 頭ボーン位置に毎フレーム追従してキャラを常に中心に捉える
+    // （一時停止中、およびなでなで中は頭を下げる動きが見えるよう追従しない）
+    if (
+      this.model?.vrm &&
+      this._camera &&
+      Date.now() >= this._headTrackingPausedUntil &&
+      this.model.patWeight < 0.01
+    ) {
       const headNode = this.model.vrm.humanoid.getNormalizedBoneNode('head');
       if (headNode) {
-        const headWPos = headNode.getWorldPosition(new THREE.Vector3());
-        this._cameraControls.target.set(headWPos.x, headWPos.y, headWPos.z);
-        this._cameraControls.update();
+        headNode.getWorldPosition(this._cameraTarget);
       }
     }
+    this._camera?.lookAt(this._cameraTarget);
 
     if (this._renderer && this._camera) {
       this._renderer.render(this._scene, this._camera);

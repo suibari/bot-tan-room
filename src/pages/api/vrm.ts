@@ -37,6 +37,26 @@ export default async function handler(_req: NextRequest): Promise<Response> {
       new GetObjectCommand({ Bucket: bucketName, Key: "bot-tan.vrm" }),
       { expiresIn: 3600 }
     );
+
+    // 開発環境では R2 の CORS にローカルのオリジンが無いため、リダイレクトせず中継して同一オリジンで返す
+    if (process.env.NODE_ENV === 'development') {
+      const r2Res = await fetch(url);
+      if (!r2Res.ok || !r2Res.body) {
+        console.error('[API vrm] R2 fetch failed in dev:', r2Res.status);
+        return new Response(JSON.stringify({ error: 'Failed to fetch model' }), {
+          status: 502,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(r2Res.body, {
+        status: 200,
+        headers: {
+          'Content-Type': r2Res.headers.get('Content-Type') ?? 'application/octet-stream',
+          'Cache-Control': 'no-store',
+        },
+      });
+    }
+
     return Response.redirect(url, 302);
   } catch (e) {
     console.error('[API vrm] Failed to generate signed URL:', e);

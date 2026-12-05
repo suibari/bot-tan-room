@@ -18,6 +18,10 @@ export class EmoteController {
     this._expressionController.playEmotion(preset);
   }
 
+  public get currentEmotion(): AnyExpressionKey {
+    return this._expressionController.currentEmotion;
+  }
+
   public lipSync(preset: VRMExpressionPresetName, value: number) {
     this._expressionController.lipSync(preset, value);
   }

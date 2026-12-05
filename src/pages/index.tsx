@@ -1136,6 +1136,66 @@ export default function MainHome() {
     }
   }, [phase, isSpeaking, chatProcessing, isWaitingForVoice, prefetchedMood, koeiroParam, lang, viewer, triggerMoodPrefetch]);
 
+  // --- なでなで ---
+  // 頭をこすっている間はうっとり顔で頭を下げ（姿勢は VrmViewer/Model 側）、離したらにっこりして元気が上がる
+  const patPrevEmotionRef = useRef<AnyExpressionKey | null>(null);
+  const patRestoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPatRewardAtRef = useRef(0);
+  const patEnabled =
+    (phase === "landing" || phase === "chat") && !isSpeaking && !chatProcessing && !isWaitingForVoice;
+
+  const handlePatStart = useCallback(() => {
+    const emote = viewer.model?.emoteController;
+    if (!emote) return;
+    if (patRestoreTimerRef.current) {
+      // にっこり中に再度なでられた場合は、なでなで前の表情を維持して戻り先にする
+      clearTimeout(patRestoreTimerRef.current);
+      patRestoreTimerRef.current = null;
+    } else {
+      patPrevEmotionRef.current = emote.currentEmotion;
+    }
+    emote.playEmotion("patting");
+  }, [viewer]);
+
+  const handlePatEnd = useCallback((durationMs: number) => {
+    const emote = viewer.model?.emoteController;
+    const restore = () => {
+      patRestoreTimerRef.current = null;
+      const prev = patPrevEmotionRef.current;
+      patPrevEmotionRef.current = null;
+      const current = viewer.model?.emoteController?.currentEmotion;
+      // 途中で発話などにより表情が変わっていたら上書きしない
+      if (prev && (current === "patting" || current === "nikkori")) {
+        viewer.model?.emoteController?.playEmotion(prev);
+      }
+    };
+
+    // 発話開始などで中断された（durationMs=0）場合は元の表情に戻すだけ
+    if (!emote || durationMs <= 0) {
+      restore();
+      return;
+    }
+
+    emote.playEmotion("nikkori");
+    patRestoreTimerRef.current = setTimeout(restore, 2500);
+    sendGAEvent('event', 'character_pat', { duration_ms: Math.round(durationMs) });
+
+    // ちゃんとなでた（1秒以上）ときだけ元気アップ: +10。連続なでなでの稼ぎ防止に30秒のクールダウン
+    const now = Date.now();
+    if (bskySessionRef.current?.did && durationMs >= 1000 && now - lastPatRewardAtRef.current >= 30_000) {
+      lastPatRewardAtRef.current = now;
+      fetch('/api/interact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: 10 }),
+      }).catch(() => {});
+    }
+  }, [viewer]);
+
+  useEffect(() => () => {
+    if (patRestoreTimerRef.current) clearTimeout(patRestoreTimerRef.current);
+  }, []);
+
   // --- chat logic ---
   // ユーザーを待たせない方針:
   //   1. 応答テキストを受信しながら逐次バブルに表示（生成中は送信ボタンがスピナー）
@@ -1617,7 +1677,13 @@ export default function MainHome() {
       <BackgroundPosts />
 
       {/* VRM viewer — always rendered */}
-      <VrmViewer onClickCharacter={handleCharacterClick} isVisible={phase !== "door"} />
+      <VrmViewer
+        onClickCharacter={handleCharacterClick}
+        isVisible={phase !== "door"}
+        patEnabled={patEnabled}
+        onPatStart={handlePatStart}
+        onPatEnd={handlePatEnd}
+      />
 
       {/* トップバー — 左: りれき / 右: 2行レイアウト */}
       <div
