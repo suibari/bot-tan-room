@@ -153,19 +153,49 @@ test('VOICEVOX health uses version, not Irodori health', async () => {
 test('VOICEVOX failure falls back to VOICEVOX on tts.quest', async () => {
   const [voicevox] = voicevoxHandlers();
   const calls = [];
-  global.fetch = async url => {
+  let fallbackSignal;
+  global.fetch = async (url, options) => {
     calls.push(url);
     if (url.startsWith('https://voicevox.example/')) return new Response('', { status: 503 });
     if (url.startsWith('https://api.tts.quest/v3/voicevox/synthesis?')) {
+      assert.ok(options.signal instanceof AbortSignal);
+      fallbackSignal = options.signal;
       return Response.json({ mp3StreamingUrl: 'https://audio.example/test.mp3' });
     }
     assert.equal(url, 'https://audio.example/test.mp3');
+    assert.equal(options.signal, fallbackSignal);
     return new Response(new Uint8Array([1, 2]));
   };
   const response = await voicevox(voicevoxRequest());
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('content-type'), 'audio/mpeg');
   assert.equal(calls.length, 3);
+});
+test('VOICEVOX stops when the fallback audio body reaches its shared deadline', async t => {
+  const [voicevox] = voicevoxHandlers();
+  const controller = new AbortController();
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const deadlines = [];
+  t.mock.method(AbortSignal, 'timeout', milliseconds => {
+    deadlines.push(milliseconds);
+    return milliseconds === 10000 ? controller.signal : timeout(milliseconds);
+  });
+  global.fetch = async (url, { signal }) => {
+    if (new URL(url).hostname === 'voicevox.example') return new Response(null, { status: 503 });
+    assert.equal(signal, controller.signal);
+    if (new URL(url).hostname === 'api.tts.quest') {
+      return Response.json({ mp3StreamingUrl: 'https://audio.example/test.mp3' });
+    }
+    return {
+      ok: true,
+      arrayBuffer: async () => {
+        controller.abort(new DOMException('deadline', 'TimeoutError'));
+        signal.throwIfAborted();
+      },
+    };
+  };
+  assert.equal((await voicevox(voicevoxRequest())).status, 502);
+  assert.deepEqual(deadlines, [3000, 10000]);
 });
 test('app synthesis functions request Irodori, and VOICEVOX speaker 8 as fallback', async () => {
   for (const path of ['../src/features/messages/synthesizeVoice.ts', '../src/features/tts/speech.ts', '../src/features/tts/irodori.ts', '../src/features/voicevox/voicevox.ts']) {

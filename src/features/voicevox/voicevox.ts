@@ -2,6 +2,8 @@ import { TalkStyle } from "../messages/messages";
 
 // Module-level state for request control
 const COOLDOWN_MS = 5000;
+// Allow for both primary calls (3s each) and the fallback (10s).
+const CLIENT_TIMEOUT_MS = 18000;
 let cooldownUntil = 0;
 let isFetching = false;
 
@@ -37,7 +39,9 @@ export async function voicevoxTts(
 
     let res: Response;
     try {
-      res = await fetch(`/api/voicevox?${params.toString()}`);
+      res = await fetch(`/api/voicevox?${params.toString()}`, {
+        signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
+      });
     } catch (e) {
       cooldownUntil = Date.now() + COOLDOWN_MS;
       console.error("VoiceVox fetch exception. Entering cooldown:", e);
