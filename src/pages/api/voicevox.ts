@@ -8,6 +8,7 @@ const json = (data: unknown, status = 200) =>
 const VOICEVOX_API_KEY      = process.env.VOICEVOX_API_KEY ?? "";
 const VOICEVOX_DOMAIN       = process.env.VOICEVOX_DOMAIN ?? "";
 const PRIMARY_TIMEOUT_MS    = 3000;
+const FALLBACK_TIMEOUT_MS   = 10000;
 const CF_ID_VOICEVOX     = process.env.CF_ACCESS_CLIENT_ID_VOICEVOX;
 const CF_SECRET_VOICEVOX = process.env.CF_ACCESS_CLIENT_SECRET_VOICEVOX;
 
@@ -76,6 +77,7 @@ async function tryPrimaryVoicevox(text: string, speaker: string): Promise<ArrayB
 }
 
 async function tryFallbackVoicevox(text: string, speaker: string): Promise<{ buf: ArrayBuffer; status: number } | null> {
+  const signal = AbortSignal.timeout(FALLBACK_TIMEOUT_MS);
   const params = new URLSearchParams({
     speaker,
     text,
@@ -84,7 +86,7 @@ async function tryFallbackVoicevox(text: string, speaker: string): Promise<{ buf
 
   let upstream: Response;
   try {
-    upstream = await fetch(`https://api.tts.quest/v3/voicevox/synthesis?${params.toString()}`);
+    upstream = await fetch(`https://api.tts.quest/v3/voicevox/synthesis?${params.toString()}`, { signal });
   } catch (e) {
     console.error("[/api/voicevox] Fallback network error:", e);
     return null;
@@ -114,7 +116,7 @@ async function tryFallbackVoicevox(text: string, speaker: string): Promise<{ buf
   }
 
   try {
-    const mp3Res = await fetch(mp3StreamingUrl);
+    const mp3Res = await fetch(mp3StreamingUrl, { signal });
     if (!mp3Res.ok) {
       console.error(`[/api/voicevox] Fallback MP3 fetch failed: ${mp3Res.status}`);
       return null;
