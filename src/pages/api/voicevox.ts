@@ -32,6 +32,7 @@ async function tryPrimaryVoicevox(text: string, speaker: string): Promise<ArrayB
       method: "POST",
       headers: { ...cfHeaders, "Content-Type": "application/json" },
       signal: querySignal,
+      redirect: "manual",
     });
     if (!queryRes.ok) {
       console.error(`[/api/voicevox] [audio_query] HTTPエラー: ${queryRes.status}`);
@@ -57,6 +58,7 @@ async function tryPrimaryVoicevox(text: string, speaker: string): Promise<ArrayB
       headers: { ...cfHeaders, "Content-Type": "application/json", "Accept": "audio/wav" },
       body: JSON.stringify(audioQuery),
       signal: synthSignal,
+      redirect: "manual",
     });
     if (!synthRes.ok) {
       console.error(`[/api/voicevox] [synthesis] HTTPエラー: ${synthRes.status}`);
