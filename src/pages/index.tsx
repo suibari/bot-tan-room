@@ -14,7 +14,6 @@ import { KoeiroParam, DEFAULT_PARAM } from "@/features/constants/koeiroParam";
 import { getGeminiResponseStream } from "@/features/chat/geminiChat";
 import { ChatView } from "@/components/chatView";
 import { DiaryTooltip } from "@/components/DiaryTooltip";
-import { AssistantBubble } from "@/components/assistantBubble";
 import { GetStaticProps } from "next";
 import { useRouter } from "next/router";
 import { serverSideTranslations } from "next-i18next/serverSideTranslations";
@@ -22,7 +21,13 @@ import { useTranslation } from "next-i18next";
 import { BackgroundPosts } from "@/components/backgroundPosts";
 import { FortuneCard } from "@/components/fortuneCard";
 import { DiagnosisForm } from "@/components/DiagnosisForm";
-import { BlueskyPrompt } from "@/components/blueskyPrompt";
+import { TopBar } from "@/components/room/TopBar";
+import { DoorScene } from "@/components/room/DoorScene";
+import { LandingPanel } from "@/components/room/LandingPanel";
+import { ThinkingIndicator } from "@/components/room/ThinkingIndicator";
+import { SignInDialog } from "@/components/room/SignInDialog";
+import { WelcomeDialog } from "@/components/room/WelcomeDialog";
+import { QuotaNotice } from "@/components/room/QuotaNotice";
 import type { DiagnosisResult } from "@/pages/api/fortune";
 import { fetchAudio, fetchAudioUrl } from "@/features/messages/speakCharacter";
 import { parseLanguageContent, stripEmotionTags } from "@/utils/languageParser";
@@ -73,61 +78,6 @@ const LANG_DIRECTIVE =
   "- NEVER summarize or recap past conversation history. Focus on natural back-and-forth.\n\n" +
   "Example output:\n" +
   "[ja][halfHappy]元気いっぱいだよ！そっちはどう？[en][halfHappy]I'm doing great! How about you?";
-
-function LandingInfoTooltip({ lang }: { lang: "ja" | "en" }) {
-  const [show, setShow] = useState(false);
-  const text = lang === "ja"
-    ? "サインインで、Blueskyのbotたんと遊べる機能を解放！"
-    : "Sign in to unlock features with bot-tan on Bluesky!";
-  return (
-    <div style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-      <button
-        onClick={() => setShow(v => !v)}
-        aria-label="info"
-        style={{
-          width: "22px",
-          height: "22px",
-          borderRadius: "9999px",
-          background: "rgba(58, 155, 213, 0.1)",
-          border: "1.5px solid rgba(58, 155, 213, 0.3)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 0,
-          cursor: "pointer",
-          flexShrink: 0,
-        }}
-      >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(58, 155, 213, 0.85)"
-          strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" />
-        </svg>
-      </button>
-      {show && (
-        <div style={{
-          position: "absolute",
-          bottom: "28px",
-          left: "50%",
-          transform: "translateX(-50%)",
-          background: "rgba(255,255,255,0.97)",
-          border: "1.5px solid rgba(58,155,213,0.25)",
-          borderRadius: "0.75rem",
-          padding: "0.5rem 0.75rem",
-          fontSize: "11px",
-          color: "rgba(15,32,67,0.85)",
-          fontWeight: 600,
-          width: "220px",
-          lineHeight: 1.6,
-          boxShadow: "0 4px 16px rgba(58,155,213,0.12)",
-          zIndex: 20,
-          pointerEvents: "none",
-        }}>
-          {text}
-        </div>
-      )}
-    </div>
-  );
-}
 
 
 // OAuthSession 型は @atproto/oauth-client の exports 解決問題で直接 import できないため
@@ -1699,515 +1649,56 @@ export default function MainHome() {
         onPatEnd={handlePatEnd}
       />
 
-      {/* トップバー — 左: りれき / 右: 2行レイアウト */}
-      <div
-        className="absolute z-30 flex items-start justify-between animate-fadeIn"
-        style={{
-          display: isAuthChecking ? 'none' : undefined,
-          top: "calc(max(1.5rem, env(safe-area-inset-top)))",
-          left: "1.5rem",
-          right: "1.5rem",
-        }}
-      >
-        {/* 左グループ: りれき（サインイン時のみ） */}
-        <div>
-          {isSignedIn && (
-            <button
-              onClick={() => setIsHistoryOpen(true)}
-              title={lang === "ja" ? "りれき" : "History"}
-              className="rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0"
-              style={{
-                width: "48px",
-                height: "48px",
-                background: "rgba(255, 255, 255, 0.65)",
-                backdropFilter: "blur(20px)",
-                border: "1px solid rgba(255, 255, 255, 0.45)",
-                color: "var(--theme-blue)",
-                boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-              }}
-            >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <polyline points="12 6 12 12 16 14" />
-              </svg>
-            </button>
-          )}
-        </div>
-
-        {/* 右グループ: 2行レイアウト */}
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
-
-          {/* 行1（横並び）: ヘルプ | インフォ | サインイン/アウト */}
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-            {/* ヘルプボタン */}
-            <button
-              onClick={() => setShowHelp(true)}
-              title={lang === "ja" ? "ヘルプ" : "Help"}
-              className="rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0"
-              style={{
-                width: "40px",
-                height: "40px",
-                background: "rgba(255, 255, 255, 0.65)",
-                backdropFilter: "blur(20px)",
-                border: "1px solid rgba(255, 255, 255, 0.45)",
-                color: "rgba(15, 32, 67, 0.7)",
-                boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-                <line x1="12" y1="17" x2="12.01" y2="17" />
-              </svg>
-            </button>
-            {/* インフォ（ポリシー） */}
-            <button
-              onClick={() => setShowPolicy(true)}
-              title={t("policy.link")}
-              className="rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0"
-              style={{
-                width: "40px",
-                height: "40px",
-                background: "rgba(255, 255, 255, 0.65)",
-                backdropFilter: "blur(20px)",
-                border: "1px solid rgba(255, 255, 255, 0.45)",
-                color: "rgba(15, 32, 67, 0.7)",
-                boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-              }}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="16" x2="12" y2="12" />
-                <line x1="12" y1="8" x2="12.01" y2="8" />
-              </svg>
-            </button>
-            {/* サインイン / サインアウト */}
-            {isSignedIn ? (
-              <button
-                onClick={handleSignOut}
-                title={lang === "ja" ? "サインアウト" : "Sign out"}
-                className="rounded-full flex items-center justify-center transition-all hover:scale-105 active:scale-95 shrink-0"
-                style={{
-                  width: "40px",
-                  height: "40px",
-                  background: "rgba(255, 255, 255, 0.65)",
-                  backdropFilter: "blur(20px)",
-                  border: "1px solid rgba(255, 255, 255, 0.45)",
-                  color: "var(--theme-blue)",
-                  boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-                }}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                  <polyline points="16 17 21 12 16 7" />
-                  <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowSignInModal(true)}
-                title={lang === "ja" ? "サインイン" : "Sign in"}
-                className="font-black text-white text-xs tracking-wide transition-all hover:brightness-105 active:scale-95 bg-theme-gradient shrink-0"
-                style={{
-                  borderRadius: "9999px",
-                  padding: "9px 16px",
-                  height: "40px",
-                  boxShadow: "0 4px 12px rgba(15, 32, 67, 0.12)",
-                }}
-              >
-                {lang === "ja" ? "サインイン" : "Sign in"}
-              </button>
-            )}
-          </div>
-
-          {/* 行2（縦並び・右寄せ）: 言語切替 | 診断 | プレゼント切替（サインイン+chat時） */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px", alignItems: "flex-end" }}>
-            {/* ミュート + 言語トグル 横並び */}
-            <div style={{ display: "flex", flexDirection: "row", gap: "6px", alignItems: "center" }}>
-              {/* FPSキャップ切り替えボタン */}
-              <button
-                onClick={toggleFpsCap}
-                title={isFpsCapped
-                  ? (lang === "ja" ? "高品質モードに切り替え" : "Switch to high quality")
-                  : (lang === "ja" ? "省エネモードに切り替え" : "Switch to eco mode")}
-                className="transition-all hover:brightness-105 active:scale-95 shrink-0"
-                style={{
-                  borderRadius: "9999px",
-                  width: "40px",
-                  height: "40px",
-                  background: "rgba(255, 255, 255, 0.65)",
-                  backdropFilter: "blur(20px)",
-                  border: "1px solid rgba(255, 255, 255, 0.45)",
-                  boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                  stroke={isFpsCapped ? "rgba(15, 32, 67, 0.45)" : "#f59e0b"}
-                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
-                >
-                  <path d="M12 2a10 10 0 0 1 7.38 16.75" />
-                  <path d="M12 2a10 10 0 0 0-7.38 16.75" />
-                  {isFpsCapped ? (
-                    <line x1="12" y1="12" x2="8" y2="16" />
-                  ) : (
-                    <line x1="12" y1="12" x2="16" y2="8" />
-                  )}
-                  <circle cx="12" cy="12" r="1.5" fill={isFpsCapped ? "rgba(15, 32, 67, 0.45)" : "#f59e0b"} stroke="none" />
-                </svg>
-              </button>
-              {/* ミュートボタン */}
-              <button
-                onClick={toggleMute}
-                title={isMuted ? (lang === "ja" ? "ミュート解除" : "Unmute") : (lang === "ja" ? "ミュート" : "Mute")}
-                className="transition-all hover:brightness-105 active:scale-95 shrink-0"
-                style={{
-                  borderRadius: "9999px",
-                  width: "40px",
-                  height: "40px",
-                  background: "rgba(255, 255, 255, 0.65)",
-                  backdropFilter: "blur(20px)",
-                  border: "1px solid rgba(255, 255, 255, 0.45)",
-                  boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(15, 32, 67, 0.75)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  {isMuted ? (
-                    <>
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                      <line x1="23" y1="9" x2="17" y2="15" />
-                      <line x1="17" y1="9" x2="23" y2="15" />
-                    </>
-                  ) : (
-                    <>
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-                    </>
-                  )}
-                </svg>
-              </button>
-              {/* 言語トグル */}
-              <div
-                className="transition-all duration-300 shrink-0"
-                style={{
-                  padding: "4px",
-                  background: "rgba(255, 255, 255, 0.65)",
-                  backdropFilter: "blur(20px)",
-                  border: "1px solid rgba(255, 255, 255, 0.45)",
-                  boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-                  borderRadius: "9999px",
-                  display: "flex",
-                  alignItems: "center",
-                }}
-              >
-                {(["en", "ja"] as const).map((l) => (
-                  <button
-                    key={l}
-                    onClick={() => switchLocale(l)}
-                    className={`text-[12px] font-black transition-all duration-300 rounded-full select-none ${lang === l
-                      ? "bg-theme-gradient text-white shadow-md shadow-theme-blue/15 scale-100"
-                      : "text-slate-600 hover:text-slate-800 hover:bg-white/40 active:scale-95"
-                      }`}
-                    style={{ borderRadius: "9999px", padding: "6px 12px" }}
-                  >
-                    {l === "en" ? "EN" : "日本語"}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {/* 診断ボタン */}
-            <button
-              onClick={() => setDiagnosisModalState("name")}
-              title={lang === "ja" ? "診断" : "Diagnosis"}
-              className="font-black text-xs tracking-wide transition-all hover:brightness-105 active:scale-95 shrink-0"
-              style={{
-                borderRadius: "9999px",
-                padding: "6px 14px",
-                height: "34px",
-                background: "rgba(255, 255, 255, 0.65)",
-                backdropFilter: "blur(20px)",
-                border: "1px solid rgba(255, 255, 255, 0.45)",
-                color: "rgba(15, 32, 67, 0.75)",
-                boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-              }}
-            >
-              {lang === "ja" ? "✨ 診断" : "✨ Diagnosis"}
-            </button>
-            {/* プレゼント/チャット切替（サインイン+chatフェーズ時のみ） */}
-            {isSignedIn && phase === "chat" && (
-              <button
-                onClick={() => setIsGiftMode(prev => !prev)}
-                title={isGiftMode ? (lang === "ja" ? "チャットへ" : "Back to Chat") : (lang === "ja" ? "プレゼント" : "Gift")}
-                className="flex items-center gap-1.5 font-black text-xs tracking-wide transition-all hover:brightness-105 active:scale-95 shrink-0"
-                style={{
-                  borderRadius: "9999px",
-                  padding: "6px 12px",
-                  height: "34px",
-                  backdropFilter: "blur(20px)",
-                  boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-                  background: isGiftMode ? "rgba(255, 255, 255, 0.65)" : "rgba(255, 210, 220, 0.75)",
-                  border: isGiftMode ? "1px solid rgba(255, 255, 255, 0.45)" : "1px solid rgba(255, 150, 180, 0.4)",
-                  color: isGiftMode ? "rgba(15, 32, 67, 0.75)" : "rgba(200, 60, 100, 0.9)",
-                }}
-              >
-                {isGiftMode ? (
-                  <>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                    </svg>
-                    {lang === "ja" ? "チャット" : "Chat"}
-                  </>
-                ) : (
-                  <>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 12 20 22 4 22 4 12" />
-                      <rect x="2" y="7" width="20" height="5" />
-                      <line x1="12" y1="22" x2="12" y2="7" />
-                      <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
-                      <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
-                    </svg>
-                    {lang === "ja" ? "プレゼント" : "Gift"}
-                  </>
-                )}
-              </button>
-            )}
-            {/* マイページ（サインイン+chatフェーズ時のみ） */}
-            {isSignedIn && phase === "chat" && (
-              <button
-                onClick={handleOpenMyPage}
-                title={lang === "ja" ? "マイページ" : "My Page"}
-                className="flex items-center gap-1.5 font-black text-xs tracking-wide transition-all hover:brightness-105 active:scale-95 shrink-0"
-                style={{
-                  borderRadius: "9999px",
-                  padding: "6px 12px",
-                  height: "34px",
-                  background: "rgba(255, 255, 255, 0.65)",
-                  backdropFilter: "blur(20px)",
-                  border: "1px solid rgba(255, 255, 255, 0.45)",
-                  color: "rgba(15, 32, 67, 0.75)",
-                  boxShadow: "0 4px 12px rgba(15, 32, 67, 0.04)",
-                }}
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="12" cy="7" r="4" />
-                </svg>
-                {lang === "ja" ? "マイページ" : "My Page"}
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
+      {!isAuthChecking && (
+        <TopBar
+          lang={lang}
+          phase={phase}
+          isSignedIn={isSignedIn}
+          isGiftMode={isGiftMode}
+          isMuted={isMuted}
+          isFpsCapped={isFpsCapped}
+          policyLabel={t("policy.link")}
+          onOpenHistory={() => setIsHistoryOpen(true)}
+          onOpenHelp={() => setShowHelp(true)}
+          onOpenPolicy={() => setShowPolicy(true)}
+          onSignIn={() => setShowSignInModal(true)}
+          onSignOut={handleSignOut}
+          onToggleFps={toggleFpsCap}
+          onToggleMute={toggleMute}
+          onSwitchLocale={switchLocale}
+          onOpenDiagnosis={() => setDiagnosisModalState("name")}
+          onToggleGift={() => setIsGiftMode(prev => !prev)}
+          onOpenMyPage={handleOpenMyPage}
+        />
+      )}
 
       {/* ===== DOOR ===== */}
       {phase === "door" && !isAuthChecking && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 animate-fadeIn">
-          <div style={{ perspective: "800px", filter: "drop-shadow(0 12px 32px rgba(15, 32, 67, 0.18))" }}>
-            <div
-              className={doorAnimating ? "door-opening" : "door-idle"}
-              style={{
-                fontSize: "8rem",
-                lineHeight: 1,
-                transformOrigin: "left center",
-                display: "inline-block",
-                userSelect: "none",
-                cursor: doorAnimating ? "default" : "pointer",
-              }}
-              onClick={!doorAnimating ? handleDoorOpen : undefined}
-            >
-              🚪
-            </div>
-          </div>
-          {!doorAnimating && (
-            <button
-              className="font-bold text-sm text-white tracking-wide bg-theme-gradient shadow-lg transition-all hover:brightness-105 active:scale-[0.97]"
-              style={{ padding: "12px 28px" }}
-              onClick={handleDoorOpen}
-            >
-              {lang === "ja" ? "ドアをノックしてみる" : "Try knocking on the door"}
-            </button>
-          )}
-        </div>
+        <DoorScene lang={lang} isOpening={doorAnimating} onOpen={handleDoorOpen} />
       )}
 
       {/* ===== LANDING ===== */}
       {phase === "landing" && !isAuthChecking && !quotaExceeded && diagnosisModalState === "hidden" && (
-        <div className="absolute z-20 flex flex-col justify-end" style={{ left: "1.5rem", right: "1.5rem", bottom: "calc(max(0.75rem, env(safe-area-inset-bottom)))", top: "60dvh", gap: "0.5rem" }}>
-          {/* botたんのメッセージはカードの外・上に表示 */}
-          <div className="w-full max-w-xl self-center">
-            <AssistantBubble message={assistantMessage} lang={lang} isSpeaking={isSpeaking} showTrigger={bubbleTrigger} />
-          </div>
-          <div
-            className="w-full max-w-xl self-center shadow-2xl relative overflow-hidden transition-all duration-300 animate-fadeIn"
-            style={{
-              background: "rgba(255, 255, 255, 0.72)",
-              backdropFilter: "blur(30px) saturate(140%)",
-              border: "1.5px solid rgba(255, 255, 255, 0.55)",
-              borderRadius: "2.5rem",
-              padding: "1.25rem 1.75rem",
-              display: "flex",
-              flexDirection: "column",
-              gap: "0.75rem",
-              boxShadow: "0 24px 64px -16px rgba(15, 32, 67, 0.12)",
-            }}
-          >
-            {/* タイトル */}
-            <h1 className="text-slate-800 text-xl font-black text-center tracking-wide"
-              style={{ textShadow: '0 2px 10px rgba(58, 155, 213, 0.15)' }}>
-              {lang === "ja" ? "botたんのお部屋" : "Bot-tan's Room"}
-            </h1>
-            {/* キャッチコピー */}
-            <p className="text-slate-600 text-sm font-bold text-center leading-relaxed" style={{ margin: 0 }}>
-              {lang === "ja" ? "ただいまって言える、あなたとのお部屋" : "A room where you can always come home"}
-            </p>
-            {/* チャット入力 + 送信ボタン + 定型文 */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                <input
-                  type="text"
-                  value={landingMessage}
-                  onChange={(e) => setLandingMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.nativeEvent.isComposing) handleLandingSubmit(landingMessage);
-                  }}
-                  placeholder={lang === "ja" ? "メッセージを入力..." : "Type a message..."}
-                  className="flex-1 text-slate-800 placeholder-slate-400 outline-none text-base font-semibold shadow-inner transition-all duration-200"
-                  style={{
-                    height: "48px",
-                    background: "rgba(255, 255, 255, 0.55)",
-                    border: "1.5px solid rgba(58, 155, 213, 0.25)",
-                    borderRadius: "9999px",
-                    padding: "0 20px",
-                  }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.borderColor = "var(--theme-blue)";
-                    e.currentTarget.style.boxShadow = "0 0 0 4px rgba(58, 155, 213, 0.15)";
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.borderColor = "rgba(58, 155, 213, 0.25)";
-                    e.currentTarget.style.boxShadow = "none";
-                  }}
-                />
-                <button
-                  onClick={() => handleLandingSubmit(landingMessage)}
-                  disabled={!landingMessage.trim()}
-                  aria-label="send"
-                  className="shrink-0 flex items-center justify-center transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed bg-theme-gradient shadow-md"
-                  style={{ width: "48px", height: "48px", borderRadius: "9999px" }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="#fff">
-                    <path d="M2 21l21-9L2 3v7l15 2-15 2z" />
-                  </svg>
-                </button>
-              </div>
-              {/* 定型文おすすめボタン */}
-              {(() => {
-                const pool = isSignedIn ? SIGNED_IN_TEMPLATES : GUEST_TEMPLATES;
-                return (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ fontSize: '10px', fontWeight: 700, color: 'rgba(58,155,213,0.5)', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                      {lang === 'ja' ? 'おすすめ' : 'Try'}
-                    </span>
-                    {landingTemplatePair.map((idx, i) => (
-                      <button
-                        key={i}
-                        onClick={() => handleLandingTemplateClick(pool[idx][lang])}
-                        className="transition-all duration-150 hover:brightness-105 active:scale-95"
-                        style={{
-                          flex: 1,
-                          height: '30px',
-                          borderRadius: '9999px',
-                          background: 'rgba(58,155,213,0.07)',
-                          border: '1px solid rgba(58,155,213,0.2)',
-                          color: 'rgba(58,155,213,0.85)',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          padding: '0 10px',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {pool[idx][lang]}
-                      </button>
-                    ))}
-                  </div>
-                );
-              })()}
-            </div>
-            {/* 展開式サインイン（旧 Fortune カード下部と同等） */}
-            {!isSignedIn && (
-              <button
-                onClick={() => setShowSignInModal(true)}
-                className="w-full font-bold text-sm transition-all duration-200 hover:brightness-105 active:scale-[0.97] bg-theme-gradient text-white shadow-md tracking-wide"
-                style={{ borderRadius: "9999px", padding: "10px 20px" }}
-              >
-                <span style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                  <span>{lang === "ja" ? "Blueskyでサインインして、botたんと遊ぼう！" : "Sign in with Bluesky to play with bot-tan!"}</span>
-                  <span style={{ fontSize: "11px", fontWeight: 600, opacity: 0.8 }}>
-                    {lang === "ja" ? "詳しくは右上のヘルプを見てね" : "See Help (top-right) for details"}
-                  </span>
-                </span>
-              </button>
-            )}
-            {isSignedIn && (
-              <button
-                onClick={() => setPhase("chat")}
-                className="w-full font-black text-white text-base shadow-md tracking-wider transition-all duration-300 hover:shadow-lg hover:brightness-105 active:scale-[0.97] bg-theme-gradient"
-                style={{ borderRadius: "9999px", padding: "13px 24px" }}
-              >
-                {lang === "ja" ? "チャットへ →" : "Go to Chat →"}
-              </button>
-            )}
-          </div>
-        </div>
+        <LandingPanel
+          lang={lang}
+          isSignedIn={isSignedIn}
+          assistantMessage={assistantMessage}
+          isSpeaking={isSpeaking}
+          bubbleTrigger={bubbleTrigger}
+          message={landingMessage}
+          onMessageChange={setLandingMessage}
+          onSubmit={handleLandingSubmit}
+          suggestions={landingTemplatePair.map(idx => (isSignedIn ? SIGNED_IN_TEMPLATES : GUEST_TEMPLATES)[idx][lang])}
+          onSuggestion={handleLandingTemplateClick}
+          onSignIn={() => setShowSignInModal(true)}
+          onEnterChat={() => setPhase("chat")}
+        />
       )}
 
-      {/* ===== スピナー（診断ローディング・チャット処理・音声合成待機） ===== */}
+      {/* ===== 待ち表示（診断ローディング・チャット処理・音声合成待機） ===== */}
       {((diagnosisModalState === "loading") || (phase === "chat" && (chatProcessing || isWaitingForVoice))) && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
-          <div
-            className="flex flex-col items-center gap-4 px-10 py-10 rounded-3xl"
-            style={{
-              background: "rgba(255, 255, 255, 0.70)",
-              backdropFilter: "blur(20px)",
-              border: "1.5px solid rgba(255, 255, 255, 0.55)",
-              boxShadow: "0 24px 64px -16px rgba(15, 32, 67, 0.12)",
-              borderRadius: "1.5rem",
-              minWidth: "280px",
-            }}
-          >
-            <div className="spinner-ring" />
-            <span className="text-slate-800 text-base font-bold" style={{ color: "#0f172a" }}>
-              {diagnosisModalState === "loading"
-                ? (lang === "ja" ? "あなたの回答を読んでるよ..." : "Reading your answers...")
-                : (lang === "ja" ? "考え中..." : "Thinking...")}
-            </span>
-            <style jsx global>{`
-              .spinner-ring {
-                width: 44px;
-                height: 44px;
-                border-radius: 50%;
-                border: 4px solid rgba(58, 155, 213, 0.15);
-                border-top-color: var(--theme-mint);
-                animation: spinner-turn 0.75s linear infinite;
-                flex-shrink: 0;
-              }
-              @keyframes spinner-turn {
-                to { transform: rotate(360deg); }
-              }
-            `}</style>
-          </div>
-        </div>
+        <ThinkingIndicator lang={lang} reason={diagnosisModalState === "loading" ? "diagnosis" : "chat"} />
       )}
-
 
       {/* ===== CHAT ===== */}
       {phase === "chat" && diagnosisModalState === "hidden" && isGreetingModeReady && (
@@ -2531,38 +2022,12 @@ return (
 
       {/* ===== SIGN-IN OVERLAY ===== */}
       {showSignInModal && (
-        <div
-          onClick={() => setShowSignInModal(false)}
-          className="absolute inset-0 z-50 flex items-center justify-center p-4 animate-fadeIn"
-          style={{ background: "rgba(15, 32, 67, 0.45)", backdropFilter: "blur(8px)" }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl rounded-[2rem] shadow-2xl flex flex-col gap-4 animate-fadeIn"
-            style={{
-              padding: "1.75rem",
-              background: "rgba(255, 255, 255, 0.88)",
-              backdropFilter: "blur(30px) saturate(140%)",
-              border: "1.5px solid rgba(255, 255, 255, 0.65)",
-              boxShadow: "0 24px 64px -16px rgba(15, 32, 67, 0.18)",
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-slate-800 text-lg font-black tracking-wide">
-                {lang === "ja" ? "サインイン" : "Sign in"}
-              </h2>
-              <button
-                onClick={() => setShowSignInModal(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all shrink-0"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-            <BlueskyPrompt lang={lang} isSignedIn={isSignedIn} onSignIn={handleSignIn} />
-          </div>
-        </div>
+        <SignInDialog
+          lang={lang}
+          isSignedIn={isSignedIn}
+          onSignIn={handleSignIn}
+          onClose={() => setShowSignInModal(false)}
+        />
       )}
 
       {/* ===== DIAGNOSIS (bottom card) ===== */}
@@ -2966,91 +2431,12 @@ return (
 
       {/* ===== WELCOME DIALOG (User gesture bypass for autoplay block) ===== */}
       {pendingInvite && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-md animate-fadeIn">
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-[2.5rem] shadow-2xl flex flex-col items-center justify-center text-center"
-            style={{
-              padding: "2.5rem 2.25rem",
-              background: "rgba(255, 255, 255, 0.72)",
-              backdropFilter: "blur(30px) saturate(140%)",
-              border: "1.5px solid rgba(255, 255, 255, 0.55)",
-              boxShadow: "0 24px 64px -16px rgba(15, 32, 67, 0.12)",
-            }}
-          >
-            {/* アイコン風デコレーション */}
-            <div
-              className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
-              style={{
-                background: "rgba(255, 255, 255, 0.8)",
-                border: "1.5px solid rgba(58, 155, 213, 0.25)",
-                boxShadow: "0 8px 24px -8px rgba(15, 32, 67, 0.08)",
-                borderRadius: "9999px",
-              }}
-            >
-              <span className="text-4xl select-none">💌</span>
-            </div>
-
-            <h2 className="text-slate-800 text-2xl font-black mb-4 tracking-wide"
-              style={{ textShadow: '0 2px 10px rgba(58, 155, 213, 0.15)', color: "#0f172a" }}>
-              {lang === "ja" ? "お部屋の準備ができました" : "Your room is ready"}
-            </h2>
-            <p className="text-sm font-semibold text-slate-600 mb-8 leading-relaxed max-w-xs" style={{ color: "#475569" }}>
-              {lang === "ja"
-                ? "botたんがあなたのためにお迎えのメッセージを準備したよ！お部屋に入って聞いてみてね。"
-                : "bot-tan prepared a welcome message just for you! Enter the room to listen."}
-            </p>
-
-            <button
-              onClick={handlePlayWelcomeVoice}
-              disabled={isSpeaking}
-              className="w-full font-black text-white text-base shadow-md tracking-wider transition-all duration-300 hover:shadow-lg hover:brightness-105 active:scale-[0.97] bg-theme-gradient disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{
-                borderRadius: "9999px",
-                padding: "15px 32px",
-              }}
-            >
-              {isSpeaking
-                ? (lang === "ja" ? "🎙️ 準備中..." : "🎙️ Preparing...")
-                : (lang === "ja" ? "💌 botたんからのメッセージがあります" : "💌 Message from bot-tan")}
-            </button>
-          </div>
-        </div>
+        <WelcomeDialog lang={lang} isSpeaking={isSpeaking} onPlay={handlePlayWelcomeVoice} />
       )}
 
-      {/* ===== QUOTA EXCEEDED (IN-CARD BOTTOM STATE) ===== */}
+      {/* ===== QUOTA EXCEEDED ===== */}
       {quotaExceeded && phase !== "chat" && (
-        <div className="absolute z-20 flex justify-center animate-fadeIn" style={{ left: "1.5rem", right: "1.5rem", bottom: "calc(max(1.5rem, env(safe-area-inset-bottom)))", top: 'auto' }}>
-          <div
-            className="w-full max-w-xl shadow-2xl text-center"
-            style={{
-              padding: "1.5rem 2.25rem",
-              background: "rgba(255, 255, 255, 0.72)",
-              backdropFilter: "blur(30px) saturate(140%)",
-              border: "1.5px solid rgba(255, 255, 255, 0.55)",
-              borderRadius: "2.5rem",
-              display: "flex",
-              flexDirection: "column",
-              gap: "1.15rem",
-              alignItems: "center",
-              boxShadow: "0 24px 64px -16px rgba(15, 32, 67, 0.12)",
-            }}
-          >
-            <div className="w-16 h-16 bg-red-50 border border-red-100 rounded-full flex items-center justify-center mx-auto text-red-500" style={{ borderRadius: "9999px" }}>
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-            </div>
-            <h2 className="text-slate-800 text-xl font-black tracking-wide" style={{ textShadow: '0 2px 10px rgba(239, 68, 68, 0.12)', color: "#0f172a", margin: 0 }}>
-              {t("quota.title")}
-            </h2>
-            <p className="text-base leading-relaxed font-semibold animate-pulse" style={{ color: "#1e293b", margin: 0 }}>
-              {t("quota.message")}
-            </p>
-          </div>
-        </div>
+        <QuotaNotice title={t("quota.title")} message={t("quota.message")} />
       )}
     </div>
   );

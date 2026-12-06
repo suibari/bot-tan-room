@@ -8,6 +8,7 @@
     "start": "next build && next start",
     "export": "next export",
     "lint": "next lint",
+    "test": "node --test tests/*.test.cjs",
     "generate-icons": "node scripts/generate-pwa-icons.mjs",
     "pages:build": "next build && npx @cloudflare/next-on-pages && rm -rf .next/cache",
     "pages:preview": "npx wrangler pages dev .vercel/output/static",
