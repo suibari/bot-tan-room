@@ -7,7 +7,7 @@ type Props = {
   onClose: () => void;
 };
 
-const PROFILE_URL = "https://bsky.app/profile/bot-tan.suibari.com";
+const PROFILE_URL = "https://bsky.app/profile/bot-tan.com";
 
 const LABELS = {
   ja: {

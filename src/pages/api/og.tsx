@@ -16,7 +16,7 @@ export default async function handler(req: NextRequest) {
   const lang = searchParams.get('lang') === 'ja' ? 'ja' : 'en';
 
   const title = lang === 'ja' ? 'botたんのお部屋' : "Bot-tan's Room";
-  const footer = '全肯定botたん on Bluesky @bot-tan.suibari.com';
+  const footer = '全肯定botたん on Bluesky @bot-tan.com';
 
   const comparisons = [c1, c2, c3].filter(Boolean);
 

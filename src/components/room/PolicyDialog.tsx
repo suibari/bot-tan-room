@@ -32,12 +32,12 @@ export function PolicyDialog({ lang, t, onClose }: Props) {
                 <span>
                   これはBlueskyのbot、全肯定botたん（Blueskyプロフィール:{" "}
                   <a
-                    href="https://bsky.app/profile/bot-tan.suibari.com"
+                    href="https://bsky.app/profile/bot-tan.com"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="policy-link"
                   >
-                    bot-tan.suibari.com
+                    bot-tan.com
                   </a>
                   ）とお話できるアプリです。
                 </span>
@@ -60,12 +60,12 @@ export function PolicyDialog({ lang, t, onClose }: Props) {
                 <span>
                   This app allows you to talk to the Bluesky bot, Zenkoitei Bot-tan (Bluesky Profile:{" "}
                   <a
-                    href="https://bsky.app/profile/bot-tan.suibari.com"
+                    href="https://bsky.app/profile/bot-tan.com"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="policy-link"
                   >
-                    bot-tan.suibari.com
+                    bot-tan.com
                   </a>
                   ).
                 </span>
