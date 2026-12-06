@@ -1,6 +1,5 @@
 import "@/styles/globals.css";
 import type { AppProps } from "next/app";
-import "@charcoal-ui/icons";
 import { appWithTranslation } from 'next-i18next';
 import { GoogleAnalytics } from "@next/third-parties/google";
 
