@@ -7,7 +7,6 @@ type Props = {
   fortune: DiagnosisResult;
   lang: 'ja' | 'en';
   isSpeaking?: boolean;
-  flat?: boolean;
 };
 
 const LABELS = {
@@ -15,17 +14,17 @@ const LABELS = {
     heading: 'botたんからのメッセージ',
     shareX: 'X でシェア',
     shareBsky: 'Bluesky でシェア',
-    sharing: '準備中...',
+    sharing: '準備中',
   },
   en: {
-    heading: 'A Message from bot-tan',
+    heading: 'A message from bot-tan',
     shareX: 'Share on X',
     shareBsky: 'Share on Bluesky',
-    sharing: 'Preparing...',
+    sharing: 'Preparing',
   },
 };
 
-export function FortuneCard({ name, fortune, lang, isSpeaking = false, flat = false }: Props) {
+export function FortuneCard({ name, fortune, lang }: Props) {
   const l = LABELS[lang];
   const BASE = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://room.bot-tan.com';
 
@@ -113,89 +112,42 @@ export function FortuneCard({ name, fortune, lang, isSpeaking = false, flat = fa
   };
 
   return (
-    <div
-      className="w-full"
-      style={
-        flat
-          ? { background: 'transparent', border: 'none', boxShadow: 'none' }
-          : {
-            background: 'rgba(255, 255, 255, 0.65)',
-            backdropFilter: 'blur(20px)',
-            border: '1.5px solid rgba(255, 255, 255, 0.55)',
-            boxShadow: '0 10px 30px rgba(15, 32, 67, 0.05)',
-            borderRadius: '1.8rem',
-            overflow: 'hidden',
-          }
-      }
-    >
-      <div style={{ padding: flat ? '0' : '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-        {/* heading */}
-        <p className="text-slate-500 text-xs font-black tracking-widest uppercase" style={{ color: 'rgba(15, 32, 67, 0.6)' }}>
-          {l.heading} — {name}
-        </p>
+    <div className="flex flex-col" style={{ gap: 16 }}>
+      <p className="ui-meta" style={{ margin: 0 }}>
+        {l.heading}
+        <span style={{ color: 'var(--ink-2)' }}> · {name}</span>
+      </p>
 
-        {/* analysis text */}
-        <p
-          className="text-slate-800 fortune-analysis-text leading-relaxed font-bold animate-fadeIn"
-          style={{ borderLeft: '4px solid #3a9bd5', paddingLeft: '16px', color: '#1e293b' }}
+      <p className="fortune-analysis animate-rise">{analysis}</p>
+
+      <dl className="fortune-traits">
+        {comparisons.map(({ category, value }) => (
+          <div key={category}>
+            <dt>{category}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="ui-row">
+        <button
+          type="button"
+          className="ui ui-btn ui-btn--quiet"
+          style={{ flex: 1, minWidth: 0 }}
+          onClick={handleShareX}
+          disabled={isSharingX || isSharingBsky}
         >
-          {analysis}
-        </p>
-
-        {/* comparisons pills */}
-        <div className="flex flex-wrap pt-1" style={{ gap: '6px' }}>
-          {comparisons.map(({ category, value }) => (
-            <span
-              key={category}
-              className="text-xs font-bold px-4 py-1.5 rounded-full shadow-sm"
-              style={{
-                background: 'rgba(58, 155, 213, 0.1)',
-                border: '1.5px solid rgba(58, 155, 213, 0.25)',
-                color: 'rgba(15, 32, 67, 0.85)',
-              }}
-            >
-              {category}：{value}
-            </span>
-          ))}
-        </div>
-
-        {/* share buttons — KV save happens here, on click */}
-        <div className="flex pt-2" style={{ gap: '8px' }}>
-          <button
-            onClick={handleShareX}
-            disabled={isSharingX || isSharingBsky}
-            className="flex-1 min-w-0 text-center font-extrabold rounded-full shadow-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-wait"
-            style={{
-              background: '#0f172a',
-              color: '#fff',
-              padding: '10px 12px',
-              borderRadius: '9999px',
-              fontSize: 'clamp(11px, 3vw, 14px)',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {isSharingX ? l.sharing : l.shareX}
-          </button>
-          <button
-            onClick={handleShareBsky}
-            disabled={isSharingX || isSharingBsky}
-            className="flex-1 min-w-0 text-center font-extrabold rounded-full shadow-sm transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-60 disabled:cursor-wait"
-            style={{
-              background: '#0085ff',
-              color: '#fff',
-              padding: '10px 12px',
-              borderRadius: '9999px',
-              fontSize: 'clamp(11px, 3vw, 14px)',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-            }}
-          >
-            {isSharingBsky ? l.sharing : l.shareBsky}
-          </button>
-        </div>
+          {isSharingX ? l.sharing : l.shareX}
+        </button>
+        <button
+          type="button"
+          className="ui ui-btn ui-btn--quiet"
+          style={{ flex: 1, minWidth: 0 }}
+          onClick={handleShareBsky}
+          disabled={isSharingX || isSharingBsky}
+        >
+          {isSharingBsky ? l.sharing : l.shareBsky}
+        </button>
       </div>
     </div>
   );

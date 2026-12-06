@@ -35,7 +35,7 @@
     "link": "About & Policy",
     "title": "About this App & Policy",
     "aboutTitle": "About this App",
-    "aboutText1": "This app allows you to talk to the Bluesky bot, Zenkoitei Bot-tan (Bluesky Profile: bot-tan.suibari.com).",
+    "aboutText1": "This app allows you to talk to the Bluesky bot, Zenkoitei Bot-tan (Bluesky Profile: bot-tan.com).",
     "aboutText2": "Zenkoitei Bot-tan is a girl who loves to encourage everyone, designed by the developer. For more details, please visit her character page.",
     "aiTitle": "Use of AI",
     "aiText": "This app uses generative AI (Gemini API). However, your input data and diagnosis answers are NOT used for AI training.",
@@ -51,7 +51,7 @@
     "close": "Close"
   },
   "quota": {
-    "title": "The Room is Full",
-    "message": "Today, Bot-tan's room is full! Please come back tomorrow!"
+    "title": "The room is full",
+    "message": "Bot-tan's room is full today. Please come back tomorrow"
   }
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from './ui/Icon';
 
 type Props = {
   lang: 'ja' | 'en';
@@ -8,24 +9,26 @@ type Props = {
 
 const LABELS = {
   ja: {
-    desc: 'Blueskyにサインインして、botたんのお部屋で話そう！',
-    placeholder: 'ハンドル（例: user.bsky.social）',
+    desc: 'Blueskyのアカウントでサインインすると、botたんとお部屋でもっと話せるよ',
+    placeholder: 'user.bsky.social',
+    handleLabel: 'Blueskyのハンドル',
     signIn: 'サインイン',
-    signing: '接続中...',
-    error: 'サインインに失敗しました。ハンドルを確認してね。',
+    signing: '接続中',
+    error: 'サインインに失敗しました。ハンドルを確認してね',
     popupBlocked: 'ポップアップがブロックされました。許可してから再試行してください。',
-    chatReady: 'botたんのお部屋へようこそ。たくさん話してね 🌸',
-    noAccount: 'アカウントを持っていない？ 新規作成（無料） ↗',
+    chatReady: 'botたんのお部屋へようこそ。たくさん話してね',
+    noAccount: 'Blueskyのアカウントを作る（無料）',
   },
   en: {
-    desc: 'Sign in to Bluesky to enter Bot-tan\'s Room!',
-    placeholder: 'Handle (e.g. user.bsky.social)',
-    signIn: 'Sign In',
-    signing: 'Connecting...',
+    desc: 'Sign in with your Bluesky account to talk more with bot-tan in the room',
+    placeholder: 'user.bsky.social',
+    handleLabel: 'Bluesky handle',
+    signIn: 'Sign in',
+    signing: 'Connecting',
     error: 'Sign-in failed. Please check your handle and try again.',
     popupBlocked: 'Popup was blocked. Please allow popups and try again.',
-    chatReady: "Welcome to Bot-tan's Room. Let's talk a lot 🌸",
-    noAccount: "Don't have an account? Create one (Free) ↗",
+    chatReady: "Welcome to bot-tan's room. Let's talk a lot",
+    noAccount: "Create a Bluesky account (free)",
   },
 };
 
@@ -37,17 +40,10 @@ export function BlueskyPrompt({ lang, isSignedIn, onSignIn }: Props) {
 
   if (isSignedIn) {
     return (
-      <div
-        className="w-full max-w-xl mx-auto rounded-full px-6 py-4 text-center text-sm font-black shadow-sm"
-        style={{
-          background: 'rgba(0, 205, 172, 0.1)',
-          border: '1.5px solid rgba(0, 205, 172, 0.25)',
-          color: '#0d9488',
-          backdropFilter: 'blur(16px)',
-        }}
-      >
+      <p className="ui-row" style={{ margin: 0, fontSize: 14, color: 'var(--ink-2)' }}>
+        <span className="ui-presence" data-live="true" style={{ animation: 'none' }} />
         {l.chatReady}
-      </div>
+      </p>
     );
   }
 
@@ -71,88 +67,49 @@ export function BlueskyPrompt({ lang, isSignedIn, onSignIn }: Props) {
   };
 
   return (
-    <div
-      className="w-full max-w-xl mx-auto shadow-sm"
-      style={{
-        background: 'rgba(255, 255, 255, 0.55)',
-        border: '1.5px solid rgba(255, 255, 255, 0.45)',
-        backdropFilter: 'blur(20px)',
-        borderRadius: '1.8rem',
-        padding: '0.85rem 1.25rem',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.75rem',
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <span className="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse shrink-0" />
-        <p className="text-slate-800 font-extrabold text-sm leading-relaxed">
-          {l.desc}
-        </p>
-      </div>
+    <div className="flex flex-col" style={{ gap: 16 }}>
+      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.7, color: 'var(--ink-2)' }}>{l.desc}</p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+      <div className="flex flex-col" style={{ gap: 8 }}>
+        <div className="ui-row">
           <input
             type="text"
+            className="ui ui-input ui-input--sm"
             value={handle}
             onChange={(e) => { setHandle(e.target.value); setErrorMsg(''); }}
-            onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+            onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && handleSubmit()}
             placeholder={l.placeholder}
+            aria-label={l.handleLabel}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             disabled={isLoading}
-            className="flex-1 text-slate-800 placeholder-slate-400 outline-none text-xs font-semibold shadow-inner transition-all duration-200"
-            style={{
-              background: 'rgba(255, 255, 255, 0.52)',
-              border: '1.5px solid rgba(58, 155, 213, 0.25)',
-              borderRadius: '9999px',
-              padding: '10px 18px',
-              minWidth: '0',
-            }}
-            onFocus={(e) => {
-              e.currentTarget.style.borderColor = 'var(--theme-blue)';
-              e.currentTarget.style.boxShadow = '0 0 0 3px rgba(58, 155, 213, 0.15)';
-            }}
-            onBlur={(e) => {
-              e.currentTarget.style.borderColor = 'rgba(58, 155, 213, 0.25)';
-              e.currentTarget.style.boxShadow = 'none';
-            }}
           />
-
           <button
+            type="button"
+            className="ui ui-btn ui-btn--primary"
             onClick={handleSubmit}
             disabled={!handle.trim() || isLoading}
-            className="text-xs font-black text-white shadow-sm tracking-wider transition-all duration-300 hover:brightness-105 active:scale-[0.97] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap bg-theme-gradient"
-            style={{
-              borderRadius: '9999px',
-              padding: '10px 20px',
-            }}
           >
+            {isLoading && <span className="ui-spinner ui-spinner--on-mint" style={{ width: 14, height: 14 }} />}
             {isLoading ? l.signing : l.signIn}
           </button>
         </div>
-
         {errorMsg && (
-          <p className="text-[11px] font-bold pl-2" style={{ color: 'rgba(220, 50, 50, 0.95)' }}>
-            {errorMsg}
-          </p>
+          <p role="alert" style={{ margin: 0, fontSize: 13, color: 'var(--danger)' }}>{errorMsg}</p>
         )}
-
-        <a
-          href="https://bsky.app/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block w-full text-xs font-black text-center transition-all duration-300 hover:brightness-105 active:scale-[0.98] shadow-sm"
-          style={{
-            background: 'rgba(255, 255, 255, 0.65)',
-            border: '1.5px solid rgba(58, 155, 213, 0.25)',
-            color: '#0085ff',
-            borderRadius: '9999px',
-            padding: '10px 16px',
-          }}
-        >
-          {l.noAccount}
-        </a>
       </div>
+
+      <a
+        href="https://bsky.app/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="ui-row"
+        style={{ fontSize: 13, color: 'var(--mint-ink)', textDecoration: 'none', alignSelf: 'flex-start' }}
+      >
+        {l.noAccount}
+        <Icon name="external" />
+      </a>
     </div>
   );
 }
