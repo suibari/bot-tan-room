@@ -45,7 +45,7 @@ export function PolicyDialog({ lang, t, onClose }: Props) {
                 <span className="policy-break">
                   全肯定botたんは、開発者がデザインしたみんなを励ますのが好きな女の子です。詳しくは
                   <a
-                    href="https://suibari.com/character"
+                    href="https://bot-tan.com/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="policy-link"
@@ -73,7 +73,7 @@ export function PolicyDialog({ lang, t, onClose }: Props) {
                 <span className="policy-break">
                   Zenkoitei Bot-tan is a girl who loves to encourage everyone, designed by the developer. For more details, please visit her{" "}
                   <a
-                    href="https://suibari.com/character"
+                    href="https://bot-tan.com/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="policy-link"
