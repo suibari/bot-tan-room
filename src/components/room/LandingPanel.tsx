@@ -25,7 +25,7 @@ const L = {
     placeholder: "メッセージ",
     send: "送信",
     suggest: "おすすめ",
-    signIn: "Blueskyでサインインして、botたんと遊ぼう",
+    signIn: "Blueskyでサインインして遊ぼう",
     signInNote: "詳しくは右上のヘルプを見てね",
     enterChat: "チャットへ",
   },

@@ -2,49 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --theme-blue: #3a9bd5;
-  --theme-mint: #00cdac;
-  --theme-dark-blue: #1d4ed8;
-  
-  --primary-gradient: linear-gradient(135deg, var(--theme-blue), var(--theme-mint));
-  --primary-gradient-3: linear-gradient(135deg, var(--theme-dark-blue), var(--theme-blue), var(--theme-mint));
-  
-  /* Retained/remapped for backwards-compatibility with new premium light glassmorphism */
-  --theme-bg-dark: rgba(255, 255, 255, 0.55);
-  --theme-bg-darker: rgba(255, 255, 255, 0.70);
-  --theme-bg-dark-hover: rgba(255, 255, 255, 0.62);
-  --theme-bg-dark-half: rgba(255, 255, 255, 0.45);
-  
-  --theme-border-glow: rgba(255, 255, 255, 0.45);
-  --theme-border-glow-light: rgba(255, 255, 255, 0.30);
-  --theme-border-glow-strong: rgba(58, 155, 213, 0.25);
-  --theme-border-glow-active: rgba(58, 155, 213, 0.45);
-  
-  --theme-ring-glow: rgba(58, 155, 213, 0.25);
-  --theme-ring-glow-strong: rgba(58, 155, 213, 0.50);
-}
-
 @layer base {
   body {
     background-position: top center;
     background-attachment: fixed;
     background-size: cover;
     background-repeat: no-repeat;
-  }
-
-  /* Force global roundness and dark readable color on standard form controls and buttons */
-  /* 旧コンポーネント向けの強制角丸。.ui を付けた新しい部品は対象外 */
-  input[type="text"]:not(.ui), input[type="email"]:not(.ui), input[type="password"]:not(.ui), select:not(.ui) {
-    border-radius: 9999px !important;
-    color: #0f172a !important;
-  }
-  textarea:not(.ui) {
-    border-radius: 1.5rem !important;
-    color: #0f172a !important;
-  }
-  button:not(.ui) {
-    border-radius: 9999px !important;
   }
 
   /* Ensure autofill doesn't break readability and colors */
@@ -56,8 +19,8 @@
   textarea:-webkit-autofill:hover,
   textarea:-webkit-autofill:focus,
   textarea:-webkit-autofill:active {
-    -webkit-box-shadow: 0 0 0 30px rgba(255, 255, 255, 0.85) inset !important;
-    -webkit-text-fill-color: #0f172a !important;
+    -webkit-box-shadow: 0 0 0 30px #fff inset !important;
+    -webkit-text-fill-color: var(--ink-1) !important;
     transition: background-color 5000s ease-in-out 0s;
   }
 }
@@ -66,24 +29,30 @@
   .input-range {
     -webkit-appearance: none;
     appearance: none;
-    background-color: #858585;
-    height: 2px;
+    background-color: var(--line-strong, #c9cfcd);
+    height: 4px;
     width: 100%;
     border-radius: 4px;
   }
-  .input-range:focus,
-  .input-range:active {
-    outline: none;
+  .input-range:focus { outline: none; }
+  .input-range:focus-visible { outline: 2px solid var(--mint-ink); outline-offset: 6px; }
+  .input-range::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--mint-ink);
+    background-color: #fff;
+    border-radius: 50%;
+    cursor: pointer;
   }
   .input-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     cursor: pointer;
     position: relative;
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
     display: block;
-    border: 2px solid #856292;
+    border: 2px solid var(--mint-ink, #007a66);
     background-color: #ffffff;
     border-radius: 50%;
     -webkit-border-radius: 50%;
@@ -99,58 +68,6 @@
   .scroll-hidden::-webkit-scrollbar {
     display: none;
   }
-  
-  /* Shared Theme Card Backgrounds */
-  .bg-theme-card {
-    background: var(--theme-bg-dark);
-    backdrop-filter: blur(24px) saturate(140%);
-    border: 1.5px solid var(--theme-border-glow);
-    box-shadow: 0 24px 64px -16px rgba(15, 32, 67, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  }
-  .bg-theme-card-strong {
-    background: var(--theme-bg-darker);
-    backdrop-filter: blur(30px) saturate(140%);
-    border: 1.5px solid var(--theme-border-glow-strong);
-    box-shadow: 0 32px 80px -16px rgba(15, 32, 67, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  }
-  
-  /* Shared Theme Gradients */
-  .bg-theme-gradient {
-    background: var(--primary-gradient);
-  }
-  .bg-theme-gradient-3 {
-    background: var(--primary-gradient-3);
-  }
-  
-  /* Shared Theme Text and Borders */
-  .text-theme-mint {
-    color: var(--theme-mint);
-  }
-  .text-theme-blue {
-    color: var(--theme-blue);
-  }
-  .border-theme-glow {
-    border-color: var(--theme-border-glow-strong);
-  }
-  .ring-theme-glow:focus {
-    outline: none;
-    box-shadow: 0 0 0 3px var(--theme-ring-glow-strong);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.animate-fadeIn {
-  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @keyframes slideInFromLeft {
@@ -203,15 +120,6 @@
   100% { transform: translate(calc(-50% + var(--pat-dx, 0px)), -90px) scale(0.8); opacity: 0; }
 }
 
-/* スマホとPCで全肯定診断のテキストフォントサイズを確実に切り替える */
-.fortune-analysis-text {
-  font-size: 14px !important;
-}
-@media (min-width: 640px) {
-  .fortune-analysis-text {
-    font-size: 18px !important;
-  }
-}
 
 
 /* ==========================================================================
@@ -307,7 +215,17 @@
 
   .ui-btn--sm { height: 36px; padding: 0 12px; font-size: 13px; }
   .ui-btn--lg { height: 48px; padding: 0 20px; font-size: 15px; }
-  .ui-btn--block { width: 100%; }
+  .ui-btn--block {
+    width: 100%;
+    height: auto;
+    min-height: 48px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    line-height: 1.4;
+    white-space: normal;
+    word-break: auto-phrase;
+    text-align: center;
+  }
   .ui-btn--icon { width: 40px; padding: 0; }
   .ui-btn--quiet.ui-btn--icon { color: var(--ink-2); }
   .ui-btn--quiet.ui-btn--icon:hover:not(:disabled) { color: var(--ink-1); }
@@ -316,7 +234,7 @@
   .ui-btn--icon[aria-pressed="true"] { color: var(--mint-ink); }
 
   .ui-input {
-    flex: 1;
+    width: 100%;
     min-width: 0;
     height: 48px;
     padding: 0 16px;
@@ -384,6 +302,7 @@
 
   .ui-meta { font-size: 12px; font-weight: 400; color: var(--ink-3); }
   .ui-row { display: flex; align-items: center; gap: 8px; }
+  .ui-row > .ui-input { flex: 1; width: auto; }
 
   .ui-scrim { background: var(--scrim); }
 
@@ -585,3 +504,55 @@
   .room-topbar { top: max(24px, env(safe-area-inset-top)); left: 24px; right: 24px; }
   .room-bottom { left: 24px; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); }
 }
+
+/* ポリシー本文 */
+.policy { display: flex; flex-direction: column; gap: 20px; font-size: 13px; line-height: 1.8; color: var(--ink-2); }
+.policy-section { display: flex; flex-direction: column; gap: 4px; }
+.policy-h { margin: 0; font-size: 15px; font-weight: 500; color: var(--ink-1); }
+.policy-p { margin: 0; }
+.policy-break { display: block; margin-top: 4px; }
+.policy-link { color: var(--mint-ink); text-decoration: underline; text-decoration-color: rgba(0, 122, 102, 0.3); text-underline-offset: 2px; }
+.policy-link:hover { text-decoration-color: currentColor; }
+
+/* マイページ */
+.mypage-section { display: flex; flex-direction: column; }
+.mypage-section + .mypage-section { padding-top: 16px; border-top: 1px solid var(--line); }
+.mypage-h { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+.mypage-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.mypage-label { font-size: 14px; color: var(--ink-2); }
+.mypage-value { font-size: 14px; font-weight: 500; color: var(--ink-1); font-variant-numeric: tabular-nums; text-align: right; }
+.mypage-muted { color: var(--ink-3); font-weight: 400; }
+.mypage-field { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 12px; min-height: 48px; }
+.mypage-error { margin: 4px 0 0 76px; font-size: 13px; color: var(--danger); }
+.ui-select {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--line-strong);
+  background: #fff;
+  color: var(--ink-1);
+  font-size: 15px;
+  cursor: pointer;
+}
+.ui-select:focus-visible { outline: 2px solid var(--mint-ink); outline-offset: 2px; }
+
+/* 診断結果 — 診断の見せ場。本文を大きく、ミントの罫で引用のように */
+.fortune-analysis {
+  margin: 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--mint);
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--ink-1);
+}
+@media (min-width: 640px) { .fortune-analysis { font-size: 18px; } }
+.fortune-traits { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fortune-traits > div { padding: 12px; border-radius: 12px; background: var(--mint-soft); }
+.fortune-traits dt { font-size: 12px; color: var(--mint-ink); }
+.fortune-traits dd { margin: 4px 0 0; font-size: 14px; font-weight: 500; color: var(--ink-1); line-height: 1.5; }
+@media (max-width: 420px) { .fortune-traits { grid-template-columns: 1fr; } .fortune-traits > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 8px 12px; } .fortune-traits dd { margin: 0; text-align: right; } }
+
+/* ヘルプの機能一覧 */
+.help-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.help-list li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; }
+.help-icon { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--mint-soft); color: var(--mint-ink); }

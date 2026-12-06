@@ -6,11 +6,12 @@ type Props = {
   closeLabel?: string;
   onClose?: () => void;
   children: ReactNode;
+  footer?: ReactNode;
   maxWidth?: number;
 };
 
 /** 画面中央のダイアログ。背景クリックか閉じるボタンで閉じる */
-export function Dialog({ title, closeLabel, onClose, children, maxWidth = 480 }: Props) {
+export function Dialog({ title, closeLabel, onClose, children, footer, maxWidth = 480 }: Props) {
   return (
     <div
       className="absolute inset-0 z-50 flex items-center justify-center ui-scrim animate-rise"
@@ -22,7 +23,7 @@ export function Dialog({ title, closeLabel, onClose, children, maxWidth = 480 }:
         aria-modal="true"
         aria-label={title}
         className="ui-card"
-        style={{ width: "100%", maxWidth, padding: 24, gap: 16, background: "var(--paper-solid)" }}
+        style={{ width: "100%", maxWidth, maxHeight: "88dvh", padding: 24, gap: 16, background: "var(--paper-solid)" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="ui-row" style={{ justifyContent: "space-between" }}>
@@ -39,7 +40,10 @@ export function Dialog({ title, closeLabel, onClose, children, maxWidth = 480 }:
             </button>
           )}
         </div>
-        {children}
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 16 }}>
+          {children}
+        </div>
+        {footer && <div className="ui-row" style={{ justifyContent: "flex-end" }}>{footer}</div>}
       </div>
     </div>
   );
