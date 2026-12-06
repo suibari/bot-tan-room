@@ -7,7 +7,7 @@ export function ThinkingIndicator({ lang, reason }: { lang: Lang; reason: "diagn
     : (lang === "ja" ? "考え中" : "Thinking");
   return (
     <div className="absolute inset-0 z-30 flex items-center justify-center pointer-events-none">
-      <div className="ui-card animate-rise" role="status" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "12px 20px", borderRadius: 20 }}>
+      <div className="ui-card animate-rise" role="status" style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: "12px 20px", borderRadius: 24 }}>
         <span className="ui-spinner" />
         <span style={{ fontSize: 15, color: "var(--ink-1)" }}>{text}</span>
       </div>

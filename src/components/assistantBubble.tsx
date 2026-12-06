@@ -64,7 +64,7 @@ export function AssistantBubble({ message, lang, isSpeaking = false, showTrigger
       style={{
         gap: 4,
         padding: "16px 20px",
-        borderRadius: 20,
+        borderRadius: 24,
         opacity: fading ? 0 : 1,
         transition: `opacity ${FADE_DURATION_MS}ms var(--ease)`,
       }}

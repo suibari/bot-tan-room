@@ -124,18 +124,18 @@
 
 /* ==========================================================================
    Room UI
-   空・3D の botたん・背景が主役。手前の UI は紙のような静かな面にまとめ、
-   色は botたんのミント 1 色だけを使う。
+   空・3D の botたん・背景が主役。手前の UI は温かいクリームの面にまとめる。
+   ミント（botたんの色）は押すもの、ピンク（ほっぺの色）は気持ちや内容に使う。
    ========================================================================== */
 :root {
-  --ink-1: #24302d;
-  --ink-2: #56625f;
-  --ink-3: #7c8784;
-  --paper: rgba(251, 250, 247, 0.94);
-  --paper-solid: #fbfaf7;
-  --paper-hover: #f1efea;
-  --line: rgba(36, 48, 45, 0.1);
-  --line-strong: rgba(36, 48, 45, 0.18);
+  --ink-1: #3f3540;
+  --ink-2: #6b5f6a;
+  --ink-3: #857781;
+  --paper: rgba(255, 248, 246, 0.96);
+  --paper-solid: #fff8f6;
+  --paper-hover: #f7eeea;
+  --line: rgba(63, 53, 64, 0.09);
+  --line-strong: rgba(63, 53, 64, 0.17);
 
   --mint: #00cdac;
   --mint-hover: #00bc9e;
@@ -143,20 +143,23 @@
   --mint-ink: #007a66;
   --mint-soft: #e1f6f0;
 
-  --gift: #c4466e;
-  --gift-hover: #b13d62;
-  --gift-soft: #fbedf1;
+  --blush: #ff8fab;
+  --blush-soft: #ffeef2;
+  --blush-hover: #ffe0e8;
+  --blush-ink: #b83e66;
   --danger: #b4483e;
 
-  --scrim: rgba(28, 36, 34, 0.4);
-  --shadow-float: 0 1px 2px rgba(36, 48, 45, 0.06), 0 12px 32px -16px rgba(36, 48, 45, 0.24);
+  --scrim: rgba(44, 34, 42, 0.4);
+  --shadow-float: 0 1px 2px rgba(63, 53, 64, 0.06), 0 12px 32px -16px rgba(140, 70, 95, 0.24);
 
-  --r-control: 12px;
-  --r-card: 28px;
+  --r-control: 16px;
+  --r-card: 32px;
 
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur-fast: 120ms;
   --dur-base: 200ms;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath d='M12 21.6 10.3 20C4.2 14.5 0 10.7 0 6.1 0 2.6 2.7 0 6.2 0c2 0 3.9.9 5.8 2.4C13.9.9 15.8 0 17.8 0 21.3 0 24 2.6 24 6.1c0 4.6-4.2 8.4-10.3 13.9z'/%3E%3C/svg%3E");
 }
 
 @layer components {
@@ -172,8 +175,8 @@
     gap: 12px;
   }
   .ui-card--gift {
-    background: rgba(253, 246, 248, 0.96);
-    border-color: rgba(196, 70, 110, 0.22);
+    background: var(--blush-soft);
+    border-color: rgba(184, 62, 102, 0.2);
   }
 
   .ui-btn {
@@ -191,11 +194,11 @@
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
-    transition-property: background-color, color, border-color, transform, opacity;
-    transition-duration: var(--dur-fast);
-    transition-timing-function: var(--ease);
   }
-  .ui-btn:active:not(:disabled) { transform: scale(0.97); }
+  /* 押すと「ぷにっ」と縮み、離すと少し弾んで戻る */
+  .ui-btn { transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease), transform 240ms var(--spring); }
+  .ui-btn:active:not(:disabled) { transform: scale(0.94); transition-duration: var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), 80ms; }
   .ui-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .ui-btn:focus-visible,
   .ui-chip:focus-visible,
@@ -210,8 +213,8 @@
   .ui-btn--quiet:hover:not(:disabled) { background: var(--paper-solid); border-color: var(--line-strong); }
   .ui-btn--ghost { background: transparent; color: var(--ink-2); }
   .ui-btn--ghost:hover:not(:disabled) { background: var(--paper-hover); color: var(--ink-1); }
-  .ui-btn--gift { background: var(--gift); color: #fff; }
-  .ui-btn--gift:hover:not(:disabled) { background: var(--gift-hover); }
+  .ui-btn--gift { background: var(--blush-ink); color: #fff; }
+  .ui-btn--gift:hover:not(:disabled) { background: #a5355a; }
 
   .ui-btn--sm { height: 36px; padding: 0 12px; font-size: 13px; }
   .ui-btn--lg { height: 48px; padding: 0 20px; font-size: 15px; }
@@ -252,7 +255,7 @@
   .ui-input::placeholder { color: var(--ink-3); }
   .ui-input:focus { border-color: var(--mint-ink); box-shadow: 0 0 0 3px rgba(0, 205, 172, 0.22); }
   .ui-input:disabled { opacity: 0.6; }
-  .ui-input--gift:focus { border-color: var(--gift); box-shadow: 0 0 0 3px rgba(196, 70, 110, 0.16); }
+  .ui-input--gift:focus { border-color: var(--blush-ink); box-shadow: 0 0 0 3px rgba(255, 143, 171, 0.3); }
   .ui-input--sm { height: 40px; font-size: 15px; }
 
   .ui-chip {
@@ -260,10 +263,10 @@
     min-width: 0;
     height: 32px;
     padding: 0 12px;
-    border-radius: 8px;
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--ink-2);
+    border-radius: 16px;
+    border: 1px solid transparent;
+    background: var(--blush-soft);
+    color: var(--blush-ink);
     font-size: 13px;
     font-weight: 400;
     overflow: hidden;
@@ -274,7 +277,7 @@
     transition-duration: var(--dur-fast);
     transition-timing-function: var(--ease);
   }
-  .ui-chip:hover:not(:disabled) { background: var(--mint-soft); border-color: transparent; color: var(--mint-ink); }
+  .ui-chip:hover:not(:disabled) { background: var(--blush-hover); }
   .ui-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 
   .ui-seg {
@@ -289,7 +292,7 @@
   .ui-seg button {
     height: 30px;
     padding: 0 10px;
-    border-radius: 8px;
+    border-radius: 12px;
     font-size: 13px;
     font-weight: 500;
     color: var(--ink-2);
@@ -330,8 +333,14 @@
     flex-shrink: 0;
     transition: background-color var(--dur-base) var(--ease);
   }
+  /* 話している間はピンクのハートになる */
   .ui-presence[data-live="true"] {
-    background: var(--mint);
+    width: 12px;
+    height: 11px;
+    border-radius: 0;
+    background: var(--blush);
+    -webkit-mask: var(--heart) center / contain no-repeat;
+    mask: var(--heart) center / contain no-repeat;
     animation: presence 1.6s var(--ease) infinite;
   }
 
@@ -362,6 +371,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ui-presence[data-live="true"], .animate-rise, .door-opening { animation: none; }
+  .ui-btn, .ui-btn:active:not(:disabled) { transform: none; }
 }
 
 /* ==========================================================================
@@ -426,11 +436,11 @@
   align-items: center;
   justify-content: center;
   padding: 6px 12px;
-  border-radius: 8px;
-  background: #fbfaf7;
-  border: 1px solid rgba(36, 48, 45, 0.14);
+  border-radius: 12px;
+  background: #fff8f6;
+  border: 1px solid rgba(255, 143, 171, 0.45);
   box-shadow: 0 2px 4px rgba(40, 24, 10, 0.18);
-  color: var(--ink-1);
+  color: var(--blush-ink);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
@@ -445,8 +455,8 @@
   height: 14px;
   transform: translateX(-50%);
   background:
-    linear-gradient(to top right, transparent calc(50% - 0.75px), var(--mint-ink) calc(50% - 0.75px), var(--mint-ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)) left / 50% 100% no-repeat,
-    linear-gradient(to top left, transparent calc(50% - 0.75px), var(--mint-ink) calc(50% - 0.75px), var(--mint-ink) calc(50% + 0.75px), transparent calc(50% + 0.75px)) right / 50% 100% no-repeat;
+    linear-gradient(to top right, transparent calc(50% - 0.75px), var(--blush) calc(50% - 0.75px), var(--blush) calc(50% + 0.75px), transparent calc(50% + 0.75px)) left / 50% 100% no-repeat,
+    linear-gradient(to top left, transparent calc(50% - 0.75px), var(--blush) calc(50% - 0.75px), var(--blush) calc(50% + 0.75px), transparent calc(50% + 0.75px)) right / 50% 100% no-repeat;
 }
 .door-plate::after {
   content: "";
@@ -540,15 +550,15 @@
 .fortune-analysis {
   margin: 0;
   padding-left: 16px;
-  border-left: 3px solid var(--mint);
+  border-left: 3px solid var(--blush);
   font-size: 16px;
   line-height: 1.8;
   color: var(--ink-1);
 }
 @media (min-width: 640px) { .fortune-analysis { font-size: 18px; } }
 .fortune-traits { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.fortune-traits > div { padding: 12px; border-radius: 12px; background: var(--mint-soft); }
-.fortune-traits dt { font-size: 12px; color: var(--mint-ink); }
+.fortune-traits > div { padding: 12px; border-radius: 16px; background: var(--blush-soft); }
+.fortune-traits dt { font-size: 12px; color: var(--blush-ink); }
 .fortune-traits dd { margin: 4px 0 0; font-size: 14px; font-weight: 500; color: var(--ink-1); line-height: 1.5; }
 @media (max-width: 420px) { .fortune-traits { grid-template-columns: 1fr; } .fortune-traits > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 8px 12px; } .fortune-traits dd { margin: 0; text-align: right; } }
 

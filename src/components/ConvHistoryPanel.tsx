@@ -95,7 +95,7 @@ function HistoryItem({ msg, lang }: { msg: Message; lang: "ja" | "en" }) {
           maxWidth: "88%",
           padding: "8px 12px",
           borderRadius: isUser ? "14px 4px 14px 14px" : "4px 14px 14px 14px",
-          background: isUser ? "var(--mint-soft)" : "#fff",
+          background: isUser ? "var(--blush-soft)" : "#fff",
           border: isUser ? "1px solid transparent" : "1px solid var(--line)",
           fontSize: 14,
           lineHeight: 1.6,

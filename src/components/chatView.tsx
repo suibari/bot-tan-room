@@ -143,7 +143,7 @@ export function ChatView({ lang, assistantMessage, isChatProcessing, isSpeaking 
       <AssistantBubble message={assistantMessage} lang={lang} isSpeaking={isSpeaking} showTrigger={bubbleTrigger} />
       <section className={`ui-card animate-rise ${isGiftMode ? "ui-card--gift" : ""}`}>
         <header className="ui-row" style={{ justifyContent: "space-between", minHeight: 24 }}>
-          <span className="ui-meta" style={{ color: isGiftMode ? "var(--gift)" : "var(--ink-2)", fontWeight: 500 }}>
+          <span className="ui-meta" style={{ color: isGiftMode ? "var(--blush-ink)" : "var(--ink-2)", fontWeight: 500 }}>
             {isGiftMode ? l.giftLabel : l.chatLabel}
           </span>
           {isGiftMode && (
