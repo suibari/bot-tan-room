@@ -7,7 +7,7 @@ import { GEMINI_MODEL } from "@/features/constants/aiModels";
 import { BOTTAN_CHARACTER_SETTINGS } from "@/features/constants/bottanCharacterSettings";
 import { withGeminiRetry } from '@/lib/geminiRetry';
 import { recordRoomEvent } from '@/lib/roomEvents';
-import { giftModerationRequest, parseGiftModeration } from '@/lib/giftModeration';
+import { giftModerationRequest, isModerationInterference, parseGiftModeration, type GiftModeration } from '@/lib/giftModeration';
 
 const GIFT_MAX_CHARS = 30;
 
@@ -121,17 +121,23 @@ export default async function handler(req: NextRequest): Promise<Response> {
     return json({ message: 'Internal Server Error' }, 500);
   }
 
+  const rejectedMessage = lang === 'en'
+    ? "Sorry, I can't accept that gift. Please choose another one."
+    : 'そのプレゼントは受け取れないよ。別のものを選んでね。';
+  if (isModerationInterference(content)) {
+    return json({ message: rejectedMessage }, 400);
+  }
+
   const gemini = new GoogleGenAI({ apiKey });
 
+  let moderation: GiftModeration;
   try {
     const moderationRes = await withGeminiRetry(() =>
       gemini.models.generateContent(giftModerationRequest(content))
     );
-    if (!parseGiftModeration(moderationRes.text ?? '')) {
-      const msg = lang === 'en'
-        ? "Sorry, I can't accept that gift. Please choose another one."
-        : 'そのプレゼントは受け取れないよ。別のものを選んでね。';
-      return json({ message: msg }, 400);
+    moderation = parseGiftModeration(moderationRes.text ?? '');
+    if (!moderation.isAcceptable) {
+      return json({ message: rejectedMessage }, 400);
     }
   } catch (e) {
     // モデル出力やSDKエラーに入力が含まれる可能性があるため、詳細は記録しない。
@@ -149,7 +155,16 @@ export default async function handler(req: NextRequest): Promise<Response> {
         ...dbHeaders,
         'Prefer': 'return=minimal',
       },
-      body: JSON.stringify({ did, content }),
+      // decor_* は部屋に飾る絵の材料。自宅の画像生成ワーカーが decor_status=pending を拾って描く
+      // （ops/gift-decor.md）。描写が無い贈り物は none にして飾らない。
+      body: JSON.stringify({
+        did,
+        content,
+        decor_visual: moderation.visual,
+        decor_holdable: moderation.holdable,
+        decor_size: moderation.size,
+        decor_status: moderation.visual ? 'pending' : 'none',
+      }),
       keepalive: true,
     });
     if (!insertRes.ok) {
