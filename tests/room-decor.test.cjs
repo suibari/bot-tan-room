@@ -83,3 +83,15 @@ test('missing configuration, DB failure and other methods fail without signing',
   }
   assert.equal((await setup().get('POST')).status, 405);
 });
+
+test('only signs the worker image key that belongs to the gift row', async () => {
+  const state = setup({ rows: [
+    { id: 3, content: '花束', decor_image_key: 'decor/3.png', decor_display_until: '2099-01-01T00:00:00Z' },
+    { id: 2, content: 'ギター', decor_image_key: 'decor/1.png', decor_display_until: '2099-01-01T00:00:00Z' },
+    { id: 1, content: '飴', decor_image_key: 'archive/1.png', decor_display_until: '2099-01-01T00:00:00Z' },
+  ] });
+  const res = await state.get();
+  assert.equal(res.status, 200);
+  assert.deepEqual(state.signed.map(item => item.Key), ['decor/3.png']);
+  assert.deepEqual((await res.json()).items.map(item => item.id), [3]);
+});
