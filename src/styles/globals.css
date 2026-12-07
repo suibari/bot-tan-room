@@ -508,8 +508,10 @@
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  /* 外枠は画面幅いっぱいだが中身は576pxまで。左右の空白はタップを素通しする（後ろの飾りやキャラクターに届くように） */
+  pointer-events: none;
 }
-.room-bottom > * { width: 100%; max-width: 576px; flex-shrink: 0; }
+.room-bottom > * { width: 100%; max-width: 576px; flex-shrink: 0; pointer-events: auto; }
 @media (min-width: 640px) {
   .room-topbar { top: max(24px, env(safe-area-inset-top)); left: 24px; right: 24px; }
   .room-bottom { left: 24px; right: 24px; bottom: max(24px, env(safe-area-inset-bottom)); }
@@ -566,3 +568,111 @@
 .help-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
 .help-list li { display: grid; grid-template-columns: 32px 1fr; gap: 12px; align-items: start; }
 .help-icon { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--mint-soft); color: var(--mint-ink); }
+
+/* ===== 飾ってあるプレゼント（GiftDecor） =====
+   絵の層は流れる投稿（-z-10）より手前、3Dキャンバス（z-0）より奥。キャラクターの後ろに浮かべる。
+   タップを受ける透明なボタンの層はキャンバスの手前、UI（z-20 以上）の奥に置く。
+   置き場所はわざと不揃いにし、浮き沈みの周期と位相も1つずつずらす（揃うと棚に並べたように見える）。 */
+.decor-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  --decor-size: 76px;
+}
+.decor-layer--back { z-index: -5; }
+.decor-layer--front { z-index: 1; }
+.decor-slot {
+  position: absolute;
+  margin: 0;
+  width: var(--decor-size);
+  height: var(--decor-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: decor-float var(--float-dur, 6s) ease-in-out var(--float-delay, 0s) infinite alternate;
+}
+.decor-item {
+  max-width: calc(var(--decor-size) * var(--decor-scale, 0.88));
+  max-height: calc(var(--decor-size) * var(--decor-scale, 0.88));
+  object-fit: contain;
+  filter: drop-shadow(0 10px 10px rgba(63, 53, 64, 0.18));
+  animation: decor-in 800ms var(--spring) both;
+}
+.decor-hit {
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.decor-hit:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+/* 吹き出しは浮遊させない（傾くと読みにくい）。置き場所だけ借りて、絵の下に出す */
+.decor-anchor {
+  position: absolute;
+  width: var(--decor-size);
+  height: var(--decor-size);
+  animation: none;
+}
+.decor-label {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  margin: 0;
+  width: max-content;
+  max-width: 220px;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink-1);
+  overflow-wrap: anywhere;
+  border-radius: var(--r-control);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
+  animation: decor-label-in var(--dur-base) var(--ease) both;
+}
+.decor-slot--r1 .decor-label,
+.decor-slot--r2 .decor-label { left: auto; right: 0; }
+@keyframes decor-label-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes decor-float {
+  from { transform: translateY(0) rotate(var(--tilt-a, -3deg)); }
+  to { transform: translateY(var(--float-rise, -10px)) rotate(var(--tilt-b, 3deg)); }
+}
+@keyframes decor-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .decor-slot, .decor-item, .decor-label { animation: none; }
+}
+
+/* 1つずつ周期・位相・傾き・揺れ幅を変える */
+.decor-slot--l1 { --float-dur: 6.2s; --float-delay: -1.1s; --tilt-a: -5deg; --tilt-b: 1deg; }
+.decor-slot--r1 { --float-dur: 7.4s; --float-delay: -3.6s; --tilt-a: 4deg; --tilt-b: -2deg; --float-rise: -14px; }
+.decor-slot--l2 { --float-dur: 5.6s; --float-delay: -2.3s; --tilt-a: 2deg; --tilt-b: -4deg; --float-rise: -8px; }
+.decor-slot--r2 { --float-dur: 6.8s; --float-delay: -0.4s; --tilt-a: -2deg; --tilt-b: 5deg; }
+.decor-slot--l3 { --float-dur: 8s; --float-delay: -4.8s; --tilt-a: -3deg; --tilt-b: 3deg; --float-rise: -12px; }
+
+/* スマホ：頭の両脇と、左上の空き（右上はボタン） */
+.decor-slot--l1 { left: 1%; top: 22%; }
+.decor-slot--r1 { right: 4%; top: 19%; }
+.decor-slot--l2 { left: 10%; top: 35%; }
+.decor-slot--r2 { right: 1%; top: 32%; }
+.decor-slot--l3 { left: 7%; top: 3.5%; }
+
+@media (min-width: 768px) {
+  .decor-layer { --decor-size: 128px; }
+  .decor-slot--l1 { left: 8%; top: 15%; }
+  .decor-slot--r1 { right: 10%; top: 31%; }
+  .decor-slot--l2 { left: 15%; top: 40%; }
+  .decor-slot--r2 { right: 4%; top: 56%; }
+  .decor-slot--l3 { left: 4%; top: 64%; }
+}
