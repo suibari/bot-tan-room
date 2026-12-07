@@ -37,21 +37,18 @@ export default async function handler(req: NextRequest): Promise<Response> {
   };
 
   try {
-    let badgeEligible = false;
     let previousVisitAt: string | null = null;
     try {
       const getRes = await fetch(
-        `${DB_URL}/followers?did=eq.${encodeURIComponent(did)}&select=last_regular_badge_at,last_room_visit_at`,
+        `${DB_URL}/followers?did=eq.${encodeURIComponent(did)}&select=last_room_visit_at`,
         { method: 'GET', headers }
       );
       if (getRes.ok) {
-        const rows: Array<{ last_regular_badge_at: string | null; last_room_visit_at: string | null }> = await getRes.json();
-        const lastBadgeAt = rows[0]?.last_regular_badge_at ? new Date(rows[0].last_regular_badge_at) : null;
-        badgeEligible = !lastBadgeAt || (Date.now() - lastBadgeAt.getTime()) > 24 * 60 * 60 * 1000;
+        const rows: Array<{ last_room_visit_at: string | null }> = await getRes.json();
         previousVisitAt = rows[0]?.last_room_visit_at ?? null;
       }
     } catch (e) {
-      console.warn('[API visit] Failed to fetch follower state, treating as non-eligible visit:', e);
+      console.warn('[API visit] Failed to fetch follower state, treating as first visit:', e);
     }
 
     const nowMs = Date.now();
@@ -75,7 +72,6 @@ export default async function handler(req: NextRequest): Promise<Response> {
         body: JSON.stringify({
           last_room_visit_at: now,
           room_invite_sent: 0,
-          room_badge_pending: badgeEligible ? 1 : 0,
         }),
         keepalive: true,
       }
@@ -84,10 +80,6 @@ export default async function handler(req: NextRequest): Promise<Response> {
     if (!dbRes.ok) {
       const errText = await dbRes.text().catch(() => '');
       throw new Error(`DB update failed with status ${dbRes.status}: ${errText}`);
-    }
-
-    if (badgeEligible) {
-      console.log(`[API visit] Visit eligible for badge for ${did}, room_badge_pending set to 1.`);
     }
 
     // 「遊びに来てくれた」を biorhythm に伝える。タブ復帰でも呼ばれるが、
