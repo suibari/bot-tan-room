@@ -41,6 +41,11 @@ module.exports = withPWA({
       handler: 'NetworkOnly',
     },
     {
+      urlPattern: /^https:\/\/[^/]+\.r2\.cloudflarestorage\.com\//i,
+      handler: 'NetworkOnly',
+      options: { fetchOptions: { cache: 'no-store' } },
+    },
+    {
       urlPattern: /.*/i,
       handler: 'NetworkFirst',
       options: {
