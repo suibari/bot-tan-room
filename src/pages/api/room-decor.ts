@@ -11,7 +11,13 @@ const URL_TTL_SEC = 3600;
 const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
-type Row = { id: number; content: string; decor_size: string | null; decor_image_key: string };
+type Row = {
+  id: number;
+  content: string;
+  decor_size: string | null;
+  decor_image_key: string;
+  decor_display_until: string;
+};
 
 /**
  * いま飾っているプレゼントを返す。部屋に来た全員に同じものを見せるので認証は要らない。
@@ -40,7 +46,7 @@ export default async function handler(req: Request): Promise<Response> {
     decor_image_key: 'not.is.null',
     order: 'decor_display_until.desc',
     limit: String(MAX_ITEMS),
-    select: 'id,content,decor_size,decor_image_key',
+    select: 'id,content,decor_size,decor_image_key,decor_display_until',
   });
 
   let rows: Row[];
@@ -68,14 +74,32 @@ export default async function handler(req: Request): Promise<Response> {
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',
     });
-    const items = await Promise.all(rows.map(async (row) => ({
-      id: row.id,
-      url: await getSignedUrl(r2, new GetObjectCommand({ Bucket: bucketName, Key: row.decor_image_key }), { expiresIn: URL_TTL_SEC }),
-      content: row.content,
-      size: row.decor_size === 'S' || row.decor_size === 'L' ? row.decor_size : 'M',
-    })));
-    // 全員に同じ内容なので短くキャッシュする。署名URLの期限（1時間）より十分短く。
-    return json({ items }, 200, { 'Cache-Control': 'public, max-age=60, s-maxage=300' });
+    const signed = await Promise.all(rows.map(async (row) => {
+      const deadline = Date.parse(row.decor_display_until);
+      const signingDate = new Date();
+      const remaining = Math.floor((deadline - signingDate.getTime()) / 1000);
+      if (!Number.isFinite(remaining) || remaining < 1) return null;
+      const expiresIn = Math.min(remaining, URL_TTL_SEC);
+      const command = new GetObjectCommand({ Bucket: bucketName, Key: row.decor_image_key });
+      return {
+        // SigV4 は署名日時を秒単位で扱う。
+        urlExpiry: (Math.floor(signingDate.getTime() / 1000) + expiresIn) * 1000,
+        item: {
+          id: row.id,
+          url: await getSignedUrl(r2, command, { expiresIn, signingDate }),
+          content: row.content,
+          size: row.decor_size === 'S' || row.decor_size === 'L' ? row.decor_size : 'M',
+        },
+      };
+    }));
+    const now = Date.now();
+    const live = signed.filter((entry): entry is NonNullable<typeof entry> => entry !== null && entry.urlExpiry > now);
+    const earliestExpiry = Math.min(...live.map((entry) => entry.urlExpiry));
+    const seconds = live.length ? Math.floor((earliestExpiry - now) / 1000) : 0;
+    const cacheControl = seconds > 0
+      ? `public, max-age=${Math.min(60, seconds)}, s-maxage=${Math.min(300, seconds)}, must-revalidate`
+      : 'no-store';
+    return json({ items: live.map((entry) => entry.item) }, 200, { 'Cache-Control': cacheControl });
   } catch (e) {
     console.error('[API room-decor] Signing error:', e);
     return json({ message: 'Internal Server Error' }, 500);
