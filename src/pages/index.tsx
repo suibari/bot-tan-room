@@ -18,6 +18,7 @@ import { useRouter } from "next/router";
 import { serverSideTranslations } from "next-i18next/serverSideTranslations";
 import { useTranslation } from "next-i18next";
 import { BackgroundPosts } from "@/components/backgroundPosts";
+import { GiftDecor } from "@/components/room/GiftDecor";
 import { TopBar } from "@/components/room/TopBar";
 import { DoorScene } from "@/components/room/DoorScene";
 import { LandingPanel } from "@/components/room/LandingPanel";
@@ -1644,6 +1645,9 @@ export default function MainHome() {
 
       {/* background scrolling posts */}
       <BackgroundPosts />
+
+      {/* 飾ってあるプレゼント（キャラクターの後ろ） */}
+      {phase !== "door" && <GiftDecor />}
 
       {/* VRM viewer — always rendered */}
       <VrmViewer
