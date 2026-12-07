@@ -54,7 +54,11 @@ export default async function handler(req: Request): Promise<Response> {
       },
     });
     if (!res.ok) throw new Error(`DB fetch failed with status ${res.status}`);
-    rows = await res.json();
+    // 描画ワーカーがこの行のために生成するキーだけに署名を限定する。
+    const result: Row[] = await res.json();
+    rows = result.filter(({ id, decor_image_key }) =>
+      Number.isSafeInteger(id) && id > 0 && decor_image_key === `decor/${id}.png`,
+    );
   } catch (e) {
     console.error('[API room-decor] DB error:', e);
     return json({ message: 'Internal Server Error' }, 500);
