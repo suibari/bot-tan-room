@@ -16,7 +16,7 @@ const LABELS = {
     features: [
       ["message", "あいさつ", "サインイン後にページを開くと、時間帯などに合わせてbotたんが特別なあいさつをしてくれます"],
       ["activity", "バイオリズム", "クリックなどのアクションで、Blueskyのbotたんを元気づけられます。元気になると、たくさんポストするかも"],
-      ["gift", "プレゼント", "サインイン後、右上の「プレゼント」からbotたんにプレゼントを贈れます。1日1回まで。Blueskyのbotたんが反応してくれるかも"],
+      ["gift", "プレゼント", "サインイン後、右上の「プレゼント」からbotたんにプレゼントを贈れます。1日1回まで。贈ったものは絵になって、しばらくお部屋に飾られます（誰が贈ったかは表示されません）。Blueskyのbotたんが反応してくれるかも"],
       ["history", "会話りれき", "Blueskyでbotたんをフォローしていると、チャットの履歴が残ります。左上のりれきボタンからいつでも振り返れます"],
       ["scroll", "全肯定診断", "右上の「診断」から、botたんがあなたの性格を分析します。結果はBlueskyでシェアできます"],
       ["mail", "あなたへの特別なメッセージ", "数日後、Blueskyのbotたんがあなただけのメッセージを用意してお部屋に招待します。お誘いが届いたら、またお部屋に来てね"],
@@ -30,7 +30,7 @@ const LABELS = {
     features: [
       ["message", "Greeting", "After you sign in, bot-tan greets you with a special message based on the time of day when you open the page"],
       ["activity", "Biorhythm", "Actions like clicking cheer up bot-tan on Bluesky. An energized bot-tan might post more"],
-      ["gift", "Gift", "After signing in, use Gift at the top right to send bot-tan a present, once a day. Bot-tan might react on Bluesky"],
+      ["gift", "Gift", "After signing in, use Gift at the top right to send bot-tan a present, once a day. Your gift becomes a picture and is displayed in the room for a while (who sent it is not shown). Bot-tan might react on Bluesky"],
       ["history", "Chat history", "If you follow bot-tan on Bluesky, your chats are saved. Open History at the top left to look back at them"],
       ["scroll", "Personality diagnosis", "Use Diagnosis at the top right and bot-tan will read your personality. You can share the result on Bluesky"],
       ["mail", "A message just for you", "A few days after your visit, bot-tan prepares a personal message and invites you back to the room on Bluesky. Come back when it arrives"],
